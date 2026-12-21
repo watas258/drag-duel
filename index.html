@@ -1,0 +1,2067 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>拖曳招式（原型）</title>
+<meta name="claude:search" content="回合制的小動物三人小隊戰鬥遊戲原型，手機直拿橫拿都能玩。在地圖上用搖桿走路，碰到怪物時一筆連起三個進場技，戰鬥中點敵人普攻、往後拉選一技能或二技能，每一招都有自己的攻擊動畫，能量滿了點狀態欄開大招。敵人出手時把球拖進左邊的閃或右邊的擋。">
+<style>
+html, body { margin: 0; height: 100%; background: #101612; overflow: hidden; touch-action: none;
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; overscroll-behavior: none; }
+canvas { display: block; touch-action: none; }
+.ui { font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", "Heiti TC", system-ui, sans-serif; color: #f3ead8; }
+#gear { position: fixed; top: max(10px, env(safe-area-inset-top)); right: 10px; z-index: 5; font-size: 15px; padding: 8px 14px;
+  border-radius: 999px; border: 1px solid #ffffff33; background: #1b2620cc; color: #f3ead8; cursor: pointer; }
+.overlay { position: fixed; inset: 0; z-index: 10; display: none; align-items: center; justify-content: center;
+  background: #0b100dd9; padding: 16px; box-sizing: border-box; }
+.overlay.show { display: flex; }
+.card { width: min(460px, 100%); max-height: 100%; overflow: auto; background: #1d2a23; border: 1px solid #ffffff22;
+  border-radius: 16px; padding: 20px 20px 18px; box-sizing: border-box; line-height: 1.6; font-size: 15px; }
+.card h1 { font-size: 22px; margin: 0 0 10px; }
+.card h2 { font-size: 16px; margin: 14px 0 4px; color: #ffd36b; }
+.card p { margin: 4px 0; color: #d9d0bd; }
+.card b { color: #f3ead8; }
+.row { display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap; }
+.btn { flex: 1; min-height: 46px; border-radius: 12px; border: 0; font-size: 16px; font-weight: 700; cursor: pointer;
+  background: #f2b33d; color: #1d2a23; font-family: inherit; }
+.btn.alt { background: #33453b; color: #f3ead8; }
+label.set { display: block; margin-top: 14px; }
+label.set span { color: #ffd36b; font-weight: 700; }
+input[type=range] { width: 100%; }
+.seg { display: flex; gap: 6px; margin-top: 6px; }
+.seg button { flex: 1; min-height: 40px; border-radius: 10px; border: 1px solid #ffffff33; background: #26352d; color: #f3ead8;
+  font-family: inherit; font-size: 15px; cursor: pointer; }
+.seg button.on { background: #f2b33d; color: #1d2a23; border-color: #f2b33d; font-weight: 700; }
+.stats { margin: 8px 0 0; padding: 0; list-style: none; }
+#tut { background: #0b100d99; }
+#tutText { white-space: pre-line; }
+.stats li { display: flex; justify-content: space-between; border-bottom: 1px solid #ffffff14; padding: 4px 0; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<button id="gear" class="ui">設定</button>
+
+<div id="intro" class="overlay ui show"><div class="card">
+  <h1>拖曳招式（原型）</h1>
+  <p>回合制的小隊戰鬥原型，畫面先用簡單圖形，只看「好不好玩」。手機直拿、橫拿都能玩。</p>
+  <p id="tutNote">第一次玩會有幾段很短的新手教學，隨時可以跳過。</p>
+  <div class="row"><button class="btn" id="start">開始</button><button class="btn alt" id="startSkip">跳過教學</button></div>
+</div></div>
+
+<div id="tut" class="overlay ui"><div class="card">
+  <h1 id="tutTitle"></h1>
+  <p id="tutText"></p>
+  <div class="row"><button class="btn" id="tutOk">知道了</button><button class="btn alt" id="tutSkip">跳過教學</button></div>
+</div></div>
+
+<div id="rules" class="overlay ui"><div class="card">
+  <h1>玩法說明</h1>
+  <h2>主畫面：用搖桿走路</h2>
+  <p>在畫面上按住拖動就是搖桿。地圖上有三群怪物，走太近牠們會撲上來，畫面進入慢動作。左上是小地圖，右邊是工具列（原型只做了「隊伍」）。</p>
+  <h2>進場技：一筆連起來</h2>
+  <p>慢動作時三個角色會跑出來，頭上各有一個<b>進場技</b>。一筆劃過它們，連到的就會發動，那位角色也多一些能量；<b>三個全連，效果變 1.5 倍</b>。</p>
+  <p>阿岩「岩甲」：全隊得到護盾。小風「先手風」：一開戰就打每隻敵人。青棘「藤網」：敵人第一次出手只剩一半。</p>
+  <h2>戰鬥：三個角色輪流上場</h2>
+  <p>左邊的狀態欄是你的三個角色。每個我方回合換下一位上場，敵人打的是正在場上的那位；有人倒下就換下一位，<b>三個都倒下才算輸</b>。打贏一場，全隊回復一些生命，倒下的也會站起來。</p>
+  <h2>你的回合：點敵人普攻，往後拉放技能</h2>
+  <p><b>點敵人</b>就對牠普攻。<b>按住往後拉再放開</b>：短拉一技能、長拉二技能，反方向對準的敵人會出現準星，會一起被打到的也會標出來。放開後播這一招的攻擊動畫。</p>
+  <h2>大招：隨時插進來</h2>
+  <p>出招、閃開、擋下都會集能量。能量滿了，狀態欄會亮起來，<b>點它就能開大招，不用等輪到他，也不會用掉回合</b>：自己回合隨時可以插進來；敵人出手的空檔點它，會在下一下攻擊前插入。再點一次取消。</p>
+  <p>阿岩「地裂」：用手指在場上畫一條線，放開後整條線裂開。<br>小風「旋風」：按住拖動旋風去捲敵人（最多三秒），放開後捲到的被連絞三下。<br>青棘「萬棘」：一筆劃過想打的敵人，串越多隻每隻越痛。</p>
+  <h2>敵方回合：把球拖進「閃」或「擋」</h2>
+  <p>攻擊打到前，按住畫面滑動，把<b>球</b>拖進左半邊的「閃」或右半邊的「擋」。兩個圈一樣大，位置每次都不一樣。</p>
+  <p><b>閃</b>：不受傷，下一招傷害 +30%（最多疊兩次）。<b>擋</b>：只受一半傷害。<b>不動就吃下全部傷害。</b></p>
+  <div class="row"><button class="btn" id="rulesClose">關閉</button></div>
+</div></div>
+
+<div id="settings" class="overlay ui"><div class="card">
+  <h1>設定</h1>
+  <label class="set">反應時間：<span id="winVal">2.5</span> 秒
+    <input type="range" id="winRange" min="1.5" max="3.5" step="0.1" value="2.5"></label>
+  <label class="set">圓圈大小
+    <div class="seg" id="sizeSeg">
+      <button data-v="0.8">小</button><button data-v="1" class="on">中</button><button data-v="1.25">大</button>
+    </div></label>
+  <div class="row"><button class="btn" id="resume">繼續</button><button class="btn alt" id="restart">重新開始</button></div>
+  <div class="row"><button class="btn alt" id="howto">看玩法說明</button><button class="btn alt" id="tutAgain">重看新手教學</button></div>
+</div></div>
+
+<div id="end" class="overlay ui"><div class="card">
+  <h1 id="endTitle"></h1>
+  <ul class="stats" id="endStats"></ul>
+  <div class="row"><button class="btn" id="again">再玩一次</button></div>
+</div></div>
+
+<script>
+'use strict';
+// ---- numbers (all tuning lives here) -------------------------------------------------------
+const PULL_MIN = 40, PULL_MAX = 260;
+const SKILL_SPLIT = 150;                         // a short pull is skill 1, a long pull is skill 2
+const TAP_MAX_T = 0.35;                          // a quick press that barely moves is a tap: the basic attack
+const BLOCK_TAKEN = 0.5;                         // a block takes half the hit (fixed rule for every enemy)
+const CIRCLE_R = 56;                             // the 閃 and 擋 circles are always the same size
+const COUNTER_STEP = 0.3, COUNTER_MAX = 2;       // each dodge adds +30% to the next attack, up to +60%
+const MEMBER_HP = 50;                            // each of the three
+const WAVE_HEAL = 15;                            // each member still standing heals this much after a wave
+const ENERGY_MAX = 100, ENERGY_DODGE = 15, ENERGY_BLOCK = 10;  // each move also gives energy (PARTY: en)
+const CURSOR_R = 30;                             // the defence ball
+const RAY_START = 56;                            // the glow rays start this far out and close in as time runs out
+const SLOT_JITTER = 12;
+const ULT_LINE_MAX = 1100, ULT_LINE_REACH = 26;  // 地裂: how long the line can be, how close it must pass an enemy
+const ULT_LINK_MAX = 1600;                       // 萬棘: how long the stroke can be
+const ULT_STEER_R = 46;                          // 旋風: how close the whirlwind must pass to catch an enemy
+// the main screen (walking around) and the moment a monster attacks
+const WORLD = { w: 2400, h: 2400 }, START = { x: 1200, y: 1300 };
+const WALK_SPEED = 380, JOY_R = 96;              // the joystick: full speed at this far from where the finger went down
+const AGGRO_R = 320, CHASE_SPEED = 240, WANDER_SPEED = 70, CONTACT_R = 96;
+const SLOWMO = 0.15;                             // how slow the world runs while the monsters leap
+const LINK_TIME = 4.5;                           // seconds to link the entry skills
+const ENTRY_EN = 20;                             // energy for each member whose entry skill was linked
+const FULL_LINK = 1.5;                           // linking all three makes the effects this much stronger
+const BATTLE_HEAL = 15;                          // after a won fight: everyone heals this much, and the fallen get back up
+const TOOLS = ['隊伍', '背包', '圖鑑'];
+
+// Each member: a basic attack (tap), skill 1 (short pull), skill 2 (long pull) and an ultimate with its own drag mode.
+// Nothing flies around the arena: letting go plays the move's own attack scene on the enemy you aimed at.
+//   area: single = only the target; blast = the target and the ones next to it; pierce = the target and the one behind it;
+//         all = every enemy.  anim: which attack scene plays (see ANIM).  dmg: per strike on the target; side: on the others.
+//   en: energy the move gives its user.
+const PARTY = [
+  { id: 'rock', name: '阿岩', glyph: '岩', color: '#d9a066', ears: 'round',
+    basic: { name: '石拳', color: '#f0c890', area: 'single', anim: 'dash', dmg: 9, en: 25 },
+    s1: { name: '碎石', color: '#8fd3ff', area: 'single', anim: 'shards', dmg: 6, en: 30, desc: '連丟三顆石頭，全打在對準的那隻' },
+    s2: { name: '崩山', color: '#ff7b6b', area: 'blast', anim: 'slam', dmg: 14, side: 8, en: 35, desc: '跳起來砸下去，旁邊的也會被震到' },
+    ult: { name: '地裂', mode: 'line', anim: 'crack', color: '#ffb35c', dmg: 30, desc: '用手指畫一條線，放開後整條線裂開' },
+    entry: { name: '岩甲', kind: 'shield', v: 12, desc: '全隊護盾 12 點' } },
+  { id: 'wind', name: '小風', glyph: '風', color: '#9fc7d8', ears: 'pointy',
+    basic: { name: '風刃', color: '#d8f0fa', area: 'single', anim: 'slash', dmg: 8, en: 25 },
+    s1: { name: '穿風', color: '#ffd36b', area: 'pierce', anim: 'gust', dmg: 12, side: 12, en: 30, desc: '一道直風穿過對準的那隻，再打到牠後面那隻' },
+    s2: { name: '三連風', color: '#8fe3d0', area: 'all', anim: 'blades', dmg: 9, side: 9, en: 35, desc: '三道風刃分頭打，每隻敵人都挨一下' },
+    ult: { name: '旋風', mode: 'steer', anim: 'tornado', color: '#8fe3d0', dmg: 9, dur: 3, desc: '按住拖動旋風去捲敵人，放開後捲到的被連絞三下' },
+    entry: { name: '先手風', kind: 'strike', v: 8, desc: '開戰就打每隻敵人 8 點' } },
+  { id: 'thorn', name: '青棘', glyph: '棘', color: '#a9c48e', ears: 'leaf',
+    basic: { name: '棘刺', color: '#d6ebbd', area: 'single', anim: 'spike', dmg: 9, en: 25 },
+    s1: { name: '纏藤', color: '#9ad07a', area: 'blast', anim: 'vines', dmg: 7, side: 7, weak: true, en: 30, desc: '藤蔓纏住牠和旁邊的，牠們下次出手只剩一半' },
+    s2: { name: '棘爆', color: '#d6e86b', area: 'blast', anim: 'burst', dmg: 13, side: 9, heal: 4, en: 35, desc: '種子炸開打一片，每打中一隻全隊回 4 點' },
+    ult: { name: '萬棘', mode: 'link', anim: 'chain', color: '#c8f08a', dmg: 13, desc: '一筆劃過想打的敵人，串越多隻每隻越痛' },
+    entry: { name: '藤網', kind: 'weak', desc: '敵人第一次出手只剩一半' } },
+];
+// Each attack scene: how long it lasts and when its strikes land (seconds from the start).
+//   lunge: how far toward the target the hero moves (0..1), reaching it at `peak`; leap: jumps in an arc;
+//   big: heavy hits (more shake and a shock ring); cut: the ultimate's full-screen title plays first; step: gap between targets.
+const ANIM = {
+  dash:    { dur: 0.95, hit: [0.42], lunge: 0.62, peak: 0.4 },
+  slash:   { dur: 0.9, hit: [0.46], lunge: 0.1, peak: 0.3 },
+  spike:   { dur: 0.9, hit: [0.44], lunge: 0.08, peak: 0.3 },
+  shards:  { dur: 1.15, hit: [0.44, 0.58, 0.72], lunge: 0.1, peak: 0.3 },
+  slam:    { dur: 1.25, hit: [0.62], lunge: 0.55, peak: 0.6, leap: true, big: true },
+  gust:    { dur: 1.0, hit: [0.42, 0.52], lunge: 0.1, peak: 0.3 },
+  blades:  { dur: 1.1, hit: [0.46, 0.56, 0.66], lunge: 0.1, peak: 0.3 },
+  vines:   { dur: 1.1, hit: [0.55], lunge: 0.05, peak: 0.3 },
+  burst:   { dur: 1.15, hit: [0.6], lunge: 0.1, peak: 0.3, big: true },
+  crack:   { dur: 1.7, hit: [1.0], step: 0.12, cut: 0.8, big: true },
+  tornado: { dur: 2.0, hit: [0.95, 1.2, 1.45], cut: 0.8, big: true },
+  chain:   { dur: 1.7, hit: [1.0], step: 0.14, cut: 0.8, big: true },
+};
+const TYPES = {
+  claw:  { name: '快爪', hp: 40, r: 52, color: '#c9a27a', hits: [12],   tele: 0.6,  move: '撲抓' },
+  bite:  { name: '連咬', hp: 52, r: 56, color: '#97b27a', hits: [7, 7], tele: 0.55, move: '連咬兩口' },
+  stomp: { name: '重踏', hp: 96, r: 74, color: '#b48aa0', hits: [28],   tele: 1.0,  move: '重踏' },
+};
+// monster groups on the map; each fight can have several waves
+const GROUPS = [
+  { name: '快爪一群', at: { x: 700, y: 880 }, waves: [['claw', 'bite', 'claw']] },
+  { name: '重踏一群', at: { x: 1720, y: 720 }, waves: [['bite', 'stomp', 'claw']] },
+  { name: '林中一群', at: { x: 1320, y: 1840 }, waves: [['claw', 'stomp', 'bite']] },
+];
+const settings = { window: 2.5, size: 1 };
+const FONT = '"Noto Sans TC","PingFang TC","Microsoft JhengHei","Heiti TC",sans-serif';
+
+// Two layouts: portrait (phone held upright) and landscape (phone turned sideways, or a computer).
+const LAYOUTS = {
+  portrait: {
+    W: 720, H: 1280,
+    ARENA: { l: 24, r: 696, t: 130, b: 1096 },                 // walls the moves bounce off
+    HOME: { x: 196, y: 930 }, HERO_R: 74,                       // the hero's head: big, lower left, seen from behind
+    SLOTS: [{ x: 318, y: 320, s: 1 }, { x: 470, y: 360, s: 1 }, { x: 618, y: 440, s: 0.82 }], // enemy row, the right one farther away
+    MID_X: 360, DEF: { l: 38, r: 682, t: 194, b: 1082 }, CURSOR_HOME: { x: 360, y: 740 },
+    PANEL: { x: 30, y: 452, w: 214, row: 92 },                 // the party's status bars
+    hintX: 360, hintY: 100, kitX: 690, kitY: [1140, 1186, 1232], bannerY: 605,
+    aimFrom: { x: 470, y: 800 },                              // pull directions are measured from here when picking a target
+    label: { dx: 196, dy: -150 }, look: { x: 460, y: 380 },     // skill name beside the hero; where the hero faces when idle
+    cut: { x: 696, y: 1186 },                                 // a move's name plate slides in here
+    map: { x: 112, y: 112, r: 84 }, tools: { x: 634, y: 150, w: 70, h: 270 }, joy: { x: 360, y: 1120 },  // main screen
+    exHint: { x: 400, y: 100 }, partyEx: { x: 404, y: 172, w: 214, row: 92 },
+    intro: [{ x: 360, y: 790, k: 0.95 }, { x: 170, y: 1000, k: 0.75 }, { x: 560, y: 950, k: 0.75 }], introHintY: 200, // the leader in the middle
+  },
+  landscape: {
+    W: 1280, H: 720,
+    ARENA: { l: 20, r: 1260, t: 84, b: 632 },
+    HOME: { x: 214, y: 500 }, HERO_R: 64,
+    SLOTS: [{ x: 760, y: 330, s: 1 }, { x: 930, y: 290, s: 1 }, { x: 1100, y: 370, s: 0.85 }],
+    MID_X: 640, DEF: { l: 34, r: 1246, t: 140, b: 620 }, CURSOR_HOME: { x: 640, y: 400 },
+    PANEL: { x: 22, y: 96, w: 214, row: 88 },
+    hintX: 680, hintY: 44, kitX: 1250, kitY: [660, 700], bannerY: 540,
+    aimFrom: { x: 930, y: 600 },
+    label: { dx: 180, dy: -120 }, look: { x: 930, y: 320 },
+    cut: { x: 1256, y: 672 },
+    map: { x: 104, y: 104, r: 80 }, tools: { x: 1194, y: 110, w: 70, h: 270 }, joy: { x: 640, y: 606 },
+    exHint: { x: 640, y: 44 }, partyEx: { x: 966, y: 110, w: 214, row: 88 },
+    intro: [{ x: 640, y: 450, k: 0.8 }, { x: 330, y: 540, k: 0.65 }, { x: 950, y: 525, k: 0.65 }], introHintY: 56,
+  },
+};
+
+// ---- helpers --------------------------------------------------------------------------------
+const rnd = (a, b) => a + Math.random() * (b - a);
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+const dist = (ax, ay, bx, by) => Math.hypot(ax - bx, ay - by);
+function norm(x, y) { const d = Math.hypot(x, y) || 1; return { x: x / d, y: y / d }; }
+function segDist(ax, ay, bx, by, px, py) {
+  const dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy;
+  const t = L2 ? clamp(((px - ax) * dx + (py - ay) * dy) / L2, 0, 1) : 0;
+  return dist(ax + dx * t, ay + dy * t, px, py);
+}
+function polyDist(pts, px, py) {
+  if (pts.length === 1) return dist(pts[0].x, pts[0].y, px, py);
+  let m = Infinity;
+  for (let i = 1; i < pts.length; i++) m = Math.min(m, segDist(pts[i - 1].x, pts[i - 1].y, pts[i].x, pts[i].y, px, py));
+  return m;
+}
+function hexA(hex, a) {
+  const n = parseInt(hex.slice(1), 16);
+  return 'rgba(' + (n >> 16) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')';
+}
+function shade(hex, f) {
+  const n = parseInt(hex.slice(1), 16);
+  return 'rgb(' + Math.round((n >> 16) * f) + ',' + Math.round(((n >> 8) & 255) * f) + ',' + Math.round((n & 255) * f) + ')';
+}
+// A repeatable random sequence, so the map looks the same every game.
+function seeded(seed) {
+  return () => {
+    seed = (seed + 0x6D2B79F5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function member() { return G.party[G.active]; }
+function moveFor(d) {
+  if (d < PULL_MIN) return null;
+  return d < SKILL_SPLIT ? member().P.s1 : member().P.s2;
+}
+
+// ---- canvas, scaling and layout -------------------------------------------------------------
+const cvs = document.getElementById('c');
+const ctx = cvs.getContext('2d');
+let dpr = 1, scale = 1, offX = 0, offY = 0, vw = 0, vh = 0;
+let ptr = null;                                  // the one finger we follow
+let G = null;
+let paused = true;
+// New-player tutorial: a short card the first time each thing comes up; it can be skipped and never comes back once done.
+const TUT_KEY = 'dragduel.tutorialDone';
+const tut = { on: true, seen: {} };
+try { tut.on = localStorage.getItem(TUT_KEY) !== '1'; } catch (_) { /* storage blocked: show it */ }
+const teach = str => (tut.on ? str : '');
+const TUT = {
+  map: ['走路', '手指按住畫面任何地方拖動，就是搖桿。\n地圖上有三群怪物，走近就會開戰。'],
+  link: ['進場技', '慢動作時，一筆劃過角色頭上的泡泡，連到的進場技就會發動。\n三個全連，效果變 1.5 倍。'],
+  aim: ['你的回合', '點敵人：普攻。\n按住往後拉再放開：技能。短拉是一技能，長拉是二技能。\n反方向對準的敵人會出現準星，放開後播這一招的攻擊動畫。'],
+  def: ['敵人出手', '攻擊打到前，按住畫面滑動，把球拖進左邊的「閃」或右邊的「擋」。\n閃：不受傷，下一招傷害 +30%（最多疊兩次）。\n擋：只受一半傷害。\n不動就吃下全部傷害。'],
+  ult: ['大招', '能量滿了，狀態欄會亮起來，點它就能開大招，不用等輪到他。\n自己回合隨時可以插進來；敵人出手的空檔點它，會在下一下攻擊前插入。\n開大招不會用掉回合。'],
+};
+function tutStep(k) {
+  if (!tut.on || tut.seen[k] || paused) return false;
+  tut.seen[k] = true;
+  document.getElementById('tutTitle').textContent = TUT[k][0];
+  document.getElementById('tutText').textContent = TUT[k][1];
+  paused = true; ptr = null;
+  show('tut');
+  return true;
+}
+function tutCheck() {
+  const st = G.state;
+  if (st === 'explore') return tutStep('map');
+  if (st === 'intro') return G.intro.phase === 'link' && tutStep('link');
+  if (st === 'aim' && G.battle && !G.ultArmed) {
+    if (!tut.seen.aim) return tutStep('aim');
+    if (G.party.some(m => !m.dead && m.en >= ENERGY_MAX)) return tutStep('ult');
+  }
+  if (st === 'enemy' && G.def && G.def.phase === 'tele') return tutStep('def');
+  return false;
+}
+function endTut() { tut.on = false; try { localStorage.setItem(TUT_KEY, '1'); } catch (_) { /* fine */ } }
+let LAND = false, L = null, W = 720, H = 1280, ARENA, HOME, HERO_R, SLOTS, MID_X, DEF, CURSOR_HOME, ZONES, PANEL;
+function applyLayout(land) {
+  const old = L;
+  LAND = land;
+  L = LAYOUTS[land ? 'landscape' : 'portrait'];
+  ({ W, H, ARENA, HOME, HERO_R, SLOTS, MID_X, DEF, CURSOR_HOME, PANEL } = L);
+  ZONES = { dodge: { l: DEF.l, r: MID_X - 14, t: DEF.t, b: DEF.b }, block: { l: MID_X + 14, r: DEF.r, t: DEF.t, b: DEF.b } };
+  if (old && old !== L && G) relayout(old);
+}
+// The phone turned mid-game: move everything to its place in the new layout.
+function relayout(old) {
+  const fx = x => x / old.W * W, fy = y => y / old.H * H;
+  const h = G.hero;
+  h.x = HOME.x; h.y = HOME.y; h.fl = null; h.fr = null;
+  G.cursor.x = CURSOR_HOME.x; G.cursor.y = CURSOR_HOME.y; G.cursor.homing = false;
+  placeEnemies(G.enemies);
+  for (const e of G.enemies) { e.x = e.tx; e.y = e.ty; }
+  if (G.def) for (const c of G.def.circles) {
+    const Z = ZONES[c.kind];
+    c.x = clamp(fx(c.x), Z.l + c.r, Z.r - c.r); c.y = clamp(fy(c.y), Z.t + c.r, Z.b - c.r);
+  }
+  if (G.state === 'ult') { G.ult = null; G.state = 'aim'; }      // a half-drawn ultimate starts over (still armed)
+  if (G.act && G.act.u) G.act.u.pts = G.act.u.pts.map(q => ({ x: fx(q.x), y: fy(q.y) }));
+  if (G.intro) G.intro.pts = [];                 // the members and bubbles are placed from the layout every frame
+  G.parts = []; G.texts = []; G.rings = [];
+}
+function resize() {
+  const oldScale = scale;
+  vw = window.innerWidth; vh = window.innerHeight;
+  const land = vw > vh * 1.05;
+  const changed = !L || land !== LAND;
+  if (changed) applyLayout(land);
+  dpr = Math.min(window.devicePixelRatio || 1, 2);
+  cvs.style.width = vw + 'px'; cvs.style.height = vh + 'px';
+  cvs.width = Math.round(vw * dpr); cvs.height = Math.round(vh * dpr);
+  scale = Math.min(vw / W, vh / H);
+  offX = (vw - W * scale) / 2; offY = (vh - H * scale) / 2;
+  if (ptr && (scale !== oldScale || changed)) ptr = null; // the finger's start point no longer matches: start over
+}
+resize();
+window.addEventListener('resize', resize);
+function toLogical(e) {
+  const b = cvs.getBoundingClientRect();
+  return { x: (e.clientX - b.left - offX) / scale, y: (e.clientY - b.top - offY) / scale };
+}
+function toScreen(x, y) {
+  const b = cvs.getBoundingClientRect();
+  return { x: b.left + offX + x * scale, y: b.top + offY + y * scale };
+}
+
+// ---- game state -----------------------------------------------------------------------------
+function newGame() {
+  G = {
+    state: 'explore', wave: 0, round: 1, hp: 0, maxHp: 0, counter: 0, enemies: [], queue: [], act: null,
+    party: PARTY.map(P => ({ P, name: P.name, hp: MEMBER_HP, maxHp: MEMBER_HP, en: 0, dead: false })),
+    active: 0, ultArmed: false, ult: null, fellThisTurn: false, insert: null, pendingUlt: null,
+    world: makeWorld(), intro: null, battle: null, shield: 0, showParty: false, fade: 0, fadeCol: '255,255,255',
+    hero: { x: HOME.x, y: HOME.y, flash: 0, hurt: 0, guard: 0, dodgeT: 0, enter: 0.5, atk: 0, atkTier: 0, af: { x: 0, y: -1 }, fl: null, fr: null },
+    cursor: { x: CURSOR_HOME.x, y: CURSOR_HOME.y, homing: false },
+    def: null, timers: [], parts: [], texts: [], rings: [], shake: 0, hitstop: 0, banner: null,
+    stats: { dodge: 0, block: 0, hit: 0, shots: 0, ults: 0, dmg: 0, taken: 0, wins: 0, links: 0 },
+  };
+  syncHp();
+  ptr = null;
+}
+function later(t, fn) { G.timers.push({ t, fn }); }
+function banner(text, sub) { G.banner = { text, sub: sub || '', t: 0, dur: 1.5 }; }
+function syncHp() {
+  G.hp = G.party.reduce((s, m) => s + m.hp, 0);
+  G.maxHp = G.party.reduce((s, m) => s + m.maxHp, 0);
+}
+function gainEnergy(n) { const m = member(); if (!m.dead) m.en = Math.min(ENERGY_MAX, m.en + n); }
+function healTeam(n) {
+  for (const m of G.party) if (!m.dead) m.hp = Math.min(m.maxHp, m.hp + n);
+  syncHp();
+  popText('全隊 +' + n, G.hero.x + 60, G.hero.y - HERO_R - 60, '#9be08a', 32);
+}
+// The next member still standing steps in (returns false when nobody is left).
+function nextActive() {
+  for (let k = 1; k <= G.party.length; k++) {
+    const i = (G.active + k) % G.party.length;
+    if (G.party[i].dead) continue;
+    if (i !== G.active) { G.active = i; G.hero.enter = 0.5; G.hero.fl = null; G.hero.fr = null; }
+    G.ultArmed = false;
+    return true;
+  }
+  return false;
+}
+// Put member i on stage (it rises into place).
+function swapTo(i) {
+  if (i === G.active) return;
+  G.active = i; G.hero.enter = 0.35; G.hero.fl = null; G.hero.fr = null;
+}
+function spawnWave(i) {
+  G.wave = i;
+  G.enemies = G.battle.waves[i].map((k, j) => {
+    const T = TYPES[k];
+    return { k, T, slot: j, r: Math.round(T.r * SLOTS[j].s), hp: T.hp, maxHp: T.hp, x: 0, y: 0, tx: 0, ty: 0, dead: false,
+      flash: 0, deathT: 0, lunge: 0, tele: 0, weak: false, kb: 0 };
+  });
+  placeEnemies(G.enemies);
+  G.enemies.forEach((e, j) => { e.x = e.tx; e.y = -120 - j * 70; });
+  G.state = 'aim'; G.fellThisTurn = false;
+  banner('第 ' + (i + 1) + ' 波', member().name + ' 上場' + teach('：點敵人普攻，往後拉放技能'));
+}
+// Enemies stand in a row; each round they shift a little so the angles change.
+function placeEnemies(list) {
+  for (const e of list) {
+    const S = SLOTS[e.slot];
+    e.tx = S.x + rnd(-SLOT_JITTER, SLOT_JITTER);
+    e.ty = S.y + rnd(-SLOT_JITTER, SLOT_JITTER) * 0.7;
+  }
+}
+
+// ---- input ----------------------------------------------------------------------------------
+function panelRow(i) { return { x: PANEL.x, y: PANEL.y + i * PANEL.row, w: PANEL.w, h: PANEL.row - 10 }; }
+function inRect(p, R) { return p.x >= R.x && p.x <= R.x + R.w && p.y >= R.y && p.y <= R.y + R.h; }
+cvs.addEventListener('pointerdown', e => {
+  if (paused || !G) return;
+  if (ptr && ['aim', 'ult', 'joy', 'link'].includes(ptr.mode)) return; // a finger that is doing something cannot be taken over
+  e.preventDefault();
+  try { cvs.setPointerCapture(e.pointerId); } catch (_) { /* old browsers */ }
+  const p = toLogical(e);
+  ptr = { id: e.pointerId, sx: p.x, sy: p.y, x: p.x, y: p.y, cx: G.cursor.x, cy: G.cursor.y, mode: null, t0: performance.now(), tap: false };
+  if (G.state === 'explore') {
+    for (let i = 0; i < TOOLS.length; i++) if (inRect(p, toolRect(i))) { ptr.mode = 'ui'; tapTool(i); return; }
+    if (dist(p.x, p.y, L.map.x, L.map.y) <= L.map.r) { ptr.mode = 'ui'; popText('小地圖', L.map.x, L.map.y + L.map.r + 56, '#f3ead8', 24); return; }
+    ptr.mode = 'joy';                            // the joystick appears where the finger went down
+  } else if (G.state === 'intro') {
+    if (canLink()) { ptr.mode = 'link'; G.intro.pts = [p]; linkCheck(p, p); }
+  } else if (G.state === 'aim') {
+    for (let i = 0; i < G.party.length; i++) if (inRect(p, panelRow(i))) { ptr.mode = 'ui'; tapRow(i); return; }
+    if (G.ultArmed) { ptr.mode = 'ult'; startUlt(p); return; }
+    ptr.mode = 'aim'; ptr.tap = true;
+  } else if (canQueueUlt() && G.party.some((m, i) => !m.dead && (m.en >= ENERGY_MAX || G.pendingUlt === i) && inRect(p, panelRow(i)))) {
+    ptr.mode = 'ui'; tapRow(G.party.findIndex((m, i) => inRect(p, panelRow(i))));
+  } else if (G.state === 'enemy' && (!G.def || G.def.phase !== 'result')) { ptr.mode = 'def'; G.cursor.homing = false; }
+  else ptr.mode = 'held';                       // pressed while nothing takes input: it must lift before it can act
+});
+cvs.addEventListener('pointermove', e => {
+  if (!ptr || e.pointerId !== ptr.id) return;
+  e.preventDefault();
+  const p = toLogical(e);
+  const ox = ptr.x, oy = ptr.y;
+  ptr.x = p.x; ptr.y = p.y;
+  if (ptr.mode === 'joy' || ptr.mode === 'ui') return;
+  if (ptr.mode === 'link') {
+    const I = G.intro;
+    if (G.state === 'intro' && I.phase === 'link') {
+      const a = I.pts[I.pts.length - 1] || { x: ox, y: oy };
+      if (dist(a.x, a.y, p.x, p.y) >= 6) { I.pts.push(p); linkCheck(a, p); }
+    }
+    return;
+  }
+  if (!ptr.mode && G.state === 'intro') {        // pressed before the bubbles showed up: link from here
+    if (canLink()) { ptr.mode = 'link'; G.intro.pts = [p]; linkCheck(p, p); }
+    return;
+  }
+  if (ptr.mode === 'ult') { if (G.state === 'ult') moveUlt(p); return; }
+  if (!ptr.mode && G.state === 'aim' && !G.ultArmed) { ptr.mode = 'aim'; ptr.sx = p.x; ptr.sy = p.y; } // pressed earlier: aim from here
+  const canDef = G.state === 'enemy' && G.def && G.def.phase !== 'result';
+  if ((!ptr.mode || ptr.mode === 'held') && canDef) {  // a finger held from before (or across attacks) takes over from here
+    ptr.mode = 'def'; ptr.sx = p.x; ptr.sy = p.y; ptr.cx = G.cursor.x; ptr.cy = G.cursor.y; G.cursor.homing = false;
+  }
+  if (ptr.mode === 'def' && canDef) {
+    const ox = G.cursor.x, oy = G.cursor.y;
+    moveCursor();
+    if (ox !== G.cursor.x || oy !== G.cursor.y) G.def.moved = true;
+    checkCircles(ox, oy);
+  }
+});
+function endPtr(e) {
+  if (!ptr || e.pointerId !== ptr.id) return;
+  const up = e.type === 'pointerup';
+  if (ptr.mode === 'aim' && G.state === 'aim' && up) {
+    const px = ptr.x - ptr.sx, py = ptr.y - ptr.sy, d = Math.hypot(px, py);
+    if (d >= PULL_MIN) { const dd = Math.min(d, PULL_MAX); startMove(moveFor(dd), enemyToward(-px / d, -py / d), dd < SKILL_SPLIT ? 1 : 2); }
+    else if (ptr.tap && (performance.now() - ptr.t0) / 1000 <= TAP_MAX_T) basicAt(ptr.sx, ptr.sy);
+  } else if (ptr.mode === 'ult' && G.state === 'ult') { ptr = null; endUlt(up); return; }
+  else if (ptr.mode === 'link' && G.state === 'intro') {
+    ptr = null;
+    const I = G.intro;
+    if (I.phase === 'link') { if (I.linked.length && up) fireEntry(); else { I.pts = []; } }
+    return;
+  }
+  ptr = null;
+}
+cvs.addEventListener('pointerup', endPtr);
+cvs.addEventListener('pointercancel', endPtr);
+cvs.addEventListener('contextmenu', e => e.preventDefault());
+function moveCursor() {
+  G.cursor.x = clamp(ptr.cx + ptr.x - ptr.sx, DEF.l + CURSOR_R, DEF.r - CURSOR_R);
+  G.cursor.y = clamp(ptr.cy + ptr.y - ptr.sy, DEF.t + CURSOR_R, DEF.b - CURSOR_R);
+}
+// A status bar was tapped. A member with full energy can use the ultimate at any time, out of turn:
+// on your turn it goes at once; during the enemy turn it cuts in before the enemy's next attack. It never uses up a turn.
+function tapRow(i) {
+  const m = G.party[i], R = panelRow(i);
+  const say = (s, c) => popText(s, R.x + R.w / 2, R.y + R.h / 2, c || '#f3ead8', 26);
+  if (m.dead) return say('已倒下', '#ff7b6b');
+  if (G.state === 'aim') {
+    if (G.ultArmed && i === G.active) { cancelInsert(); return say('取消大招'); }
+    if (m.en < ENERGY_MAX) return say('能量還不夠');
+    armUlt(i, 'aim');
+    return say('大招準備', '#ffd36b');
+  }
+  if (G.state === 'enemy' || G.state === 'wait') {
+    if (G.pendingUlt === i) { G.pendingUlt = null; return say('取消插入'); }
+    if (m.en < ENERGY_MAX) return say('能量還不夠');
+    G.pendingUlt = i;
+    return say('下一下攻擊前插入', '#8fe3d0');
+  }
+}
+function canQueueUlt() { return (G.state === 'enemy' || G.state === 'wait') && !(G.def && G.def.phase === 'window'); }
+// Arm member i's ultimate; `resume` says what comes after it: your turn ('aim') or the rest of the enemy turn ('enemy').
+function armUlt(i, resume) {
+  if (!G.insert) G.insert = { owner: G.active, resume };
+  swapTo(i);
+  G.ultArmed = true;
+}
+// Back out of an armed ultimate: the member whose turn it was steps back in.
+function cancelInsert() {
+  const I = G.insert;
+  G.ultArmed = false; G.ult = null; G.insert = null;
+  if (!I) return;
+  if (!G.party[I.owner].dead) swapTo(I.owner);
+  if (I.resume === 'enemy') { G.state = 'enemy'; later(0.25, nextAttack); } else G.state = 'aim';
+}
+// The ultimate's scene is over: back to whatever it cut into.
+function finishInsert() {
+  const I = G.insert;
+  G.insert = null;
+  if (I && !G.party[I.owner].dead) swapTo(I.owner);
+  if (G.enemies.every(e => e.dead)) { G.state = 'clear'; G.pendingUlt = null; later(0.6, waveClear); return; }
+  if (I && I.resume === 'enemy') { G.state = 'enemy'; later(0.3, nextAttack); }
+  else G.state = 'aim';
+}
+
+// ---- your turn: aim at an enemy, let go, and the move plays out as its own attack scene -------
+const easeOut = t => 1 - Math.pow(1 - clamp(t, 0, 1), 3);
+const easeInOut = t => { t = clamp(t, 0, 1); return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; };
+function livingRow() { return G.enemies.filter(e => !e.dead).sort((a, b) => a.slot - b.slot); }
+// The living enemy an aim direction points at: the closest in angle, seen from a point below the enemy row.
+function enemyToward(ux, uy) {
+  const h = L.aimFrom;
+  let best = null, bd = Infinity;
+  for (const e of G.enemies) {
+    if (e.dead) continue;
+    const v = norm(e.x - h.x, e.y - h.y), d = 1 - (v.x * ux + v.y * uy);
+    if (d < bd) { bd = d; best = e; }
+  }
+  return best;
+}
+// Who a move hits when aimed at `t`: [{ e, main }]. The row runs away from the hero, so "behind" is the next one along.
+function areaOf(m, t) {
+  const row = livingRow(), i = row.indexOf(t);
+  if (i < 0) return [];
+  if (m.area === 'all') return row.map(e => ({ e, main: e === t }));
+  if (m.area === 'blast') return row.filter((e, j) => Math.abs(j - i) <= 1).map(e => ({ e, main: e === t }));
+  if (m.area === 'pierce') { const b = row[i + 1]; return [{ e: t, main: true }].concat(b ? [{ e: b, main: false }] : []); }
+  return [{ e: t, main: true }];
+}
+function startMove(m, t, tier) {
+  if (!m || !t || t.dead) return;
+  const mult = 1 + COUNTER_STEP * G.counter;
+  G.counter = 0;
+  G.stats.shots++;
+  gainEnergy(m.en || 0);
+  playAct({ kind: 'move', m, P: member().P, tier, target: t, tg: areaOf(m, t), mult });
+}
+// A tap: the basic attack on the enemy tapped (or the one in that direction).
+function basicAt(x, y) {
+  const h = G.hero;
+  let t = null;
+  for (const e of G.enemies) if (!e.dead && dist(x, y, e.x, e.y) <= e.r + 30 && (!t || dist(x, y, e.x, e.y) < dist(x, y, t.x, t.y))) t = e;
+  if (!t) for (const e of G.enemies) if (!e.dead && (!t || dist(x, y, e.x, e.y) < dist(x, y, t.x, t.y))) t = e;  // else the nearest one
+  startMove(member().P.basic, t, 0);
+}
+function playAct(o) {
+  const A = Object.assign({ t: 0, hitSet: new Set(), style: o.kind === 'move' ? o.m.anim : o.U.anim }, o);
+  A.anim = ANIM[A.style];
+  const n = A.list ? A.list.length : 0;
+  A.dur = A.anim.dur + (A.anim.step ? Math.max(0, n - 1) * A.anim.step : 0);
+  A.strikes = strikesFor(A);
+  G.act = A;
+  G.state = 'act';
+}
+// When each strike lands and on whom.
+function strikesFor(A) {
+  const an = A.anim, out = [];
+  const add = (t, e, dmg) => out.push({ t, e, dmg });
+  if (A.kind === 'move') {
+    const m = A.m, main = A.target, others = A.tg.filter(q => !q.main).map(q => q.e);
+    if (A.style === 'shards') an.hit.forEach(t => add(t, main, m.dmg));
+    else if (A.style === 'blades') an.hit.forEach((t, j) => { const q = A.tg[j]; add(t, q ? q.e : main, q && !q.main ? m.side : m.dmg); });
+    else if (A.style === 'gust') { add(an.hit[0], main, m.dmg); others.forEach(e => add(an.hit[1], e, m.side)); }
+    else { add(an.hit[0], main, m.dmg); others.forEach(e => add(an.hit[0], e, m.side)); }
+  } else {
+    const U = A.U, n = A.list.length;
+    if (A.style === 'tornado') an.hit.forEach(t => A.list.forEach(e => add(t, e, U.dmg)));
+    else A.list.forEach((e, i) => add(an.hit[0] + i * an.step, e, A.style === 'chain' ? U.dmg * n : U.dmg));
+  }
+  return out.sort((a, b) => a.t - b.t);
+}
+function updateAct(dt) {
+  const A = G.act;
+  if (!A) return;
+  A.t += dt;
+  while (G.act === A && A.strikes.length && A.strikes[0].t <= A.t) strike(A, A.strikes.shift());
+  if (G.act === A && A.t >= A.dur) endAct();
+}
+function strike(A, s) {
+  const e = s.e;
+  if (e.dead) return;                            // already down from an earlier strike
+  const big = A.anim.big, col = A.kind === 'move' ? A.m.color : A.U.color;
+  damage(e, s.dmg * A.mult, e.x, e.y - e.r * 0.4);
+  e.kb = 1;
+  A.hitSet.add(e);
+  if (A.m && A.m.weak && !e.dead) e.weak = true;
+  burst(e.x, e.y, col, big ? 22 : 12, big ? 380 : 280);
+  if (big) G.rings.push({ x: e.x, y: e.y, r: 20, max: e.r + 90, life: 0.35, color: col });
+  G.shake = Math.max(G.shake, big ? 14 : 7);
+  G.hitstop = Math.max(G.hitstop, big ? 0.08 : 0.05);
+}
+function endAct() {
+  const A = G.act;
+  G.act = null;
+  if (A.m && A.m.heal && A.hitSet.size) healTeam(A.m.heal * A.hitSet.size);
+  if (A.kind === 'ult') finishInsert(); else afterAttack();
+}
+function damage(e, amount, x, y) {
+  const n = Math.max(1, Math.round(amount));
+  const dealt = Math.min(n, e.hp);
+  e.hp -= dealt;
+  e.flash = 0.12;
+  G.stats.dmg += dealt;
+  G.hitstop = Math.max(G.hitstop, 0.035);
+  G.shake = Math.max(G.shake, 4);
+  popText('-' + n, x, y - 10, '#fff2d6', 34);
+  burst(x, y, '#fff2d6', 8, 260);
+  if (e.hp <= 0 && !e.dead) {
+    e.dead = true; e.deathT = 0; e.weak = false;
+    G.hitstop = Math.max(G.hitstop, 0.09);
+    G.shake = Math.max(G.shake, 10);
+    burst(e.x, e.y, e.T.color, 30, 380);
+    popText('擊倒', e.x, e.y - e.r - 24, '#ffd36b', 40);
+  }
+}
+function afterAttack() {
+  if (G.enemies.every(e => e.dead)) { G.state = 'clear'; later(0.6, waveClear); }
+  else { G.state = 'wait'; later(0.45, startEnemyTurn); }
+}
+function waveClear() {
+  const B = G.battle;
+  if (G.wave + 1 < B.waves.length) {
+    for (const m of G.party) if (!m.dead) m.hp = Math.min(m.maxHp, m.hp + WAVE_HEAL);
+    syncHp();
+    banner('清場！', '還站著的隊員各回復 ' + WAVE_HEAL + ' 點');
+    later(1.4, () => { G.round++; nextActive(); spawnWave(G.wave + 1); });
+    return;
+  }
+  G.stats.wins++;
+  B.gr.alive = false;
+  if (G.world.groups.every(g => !g.alive)) { G.state = 'over'; later(0.4, () => endGame(true)); return; }
+  banner('勝利！', '全隊回復 ' + BATTLE_HEAL + ' 點，倒下的也站起來了');
+  later(1.6, backToMap);
+}
+// The fight is won: back to walking around.
+function backToMap() {
+  for (const m of G.party) {
+    if (m.dead) { m.dead = false; m.hp = 0; }
+    m.hp = Math.min(m.maxHp, m.hp + BATTLE_HEAL);
+  }
+  syncHp();
+  if (!G.party[G.active] || G.party[G.active].dead) G.active = 0;
+  nextActive();                                  // whoever is up next opens the next fight
+  Object.assign(G, { state: 'explore', enemies: [], act: null, def: null, ult: null, ultArmed: false, counter: 0, shield: 0,
+    battle: null, queue: [], insert: null, pendingUlt: null, fade: 0.7, fadeCol: '8,12,10' });
+  G.world.safe = 1.5;                            // a moment before the next group can notice you
+  if (ptr) ptr.mode = 'held';
+  const left = G.world.groups.filter(g => g.alive).length;
+  banner('回到地圖', '還有 ' + left + ' 群怪物');
+}
+
+// ---- ultimates: each member drags in its own way, then its big scene plays -------------------
+function startUlt(p) {
+  const U = member().P.ult;
+  G.state = 'ult';
+  G.ult = { U, kind: U.mode, pts: [{ x: p.x, y: p.y }], len: 0, linked: [], caught: [], t: 0, x: p.x, y: p.y, tx: p.x, ty: p.y };
+}
+function moveUlt(p) {
+  const u = G.ult;
+  if (!u) return;
+  if (u.kind === 'steer') { u.tx = clamp(p.x, ARENA.l + 30, ARENA.r - 30); u.ty = clamp(p.y, ARENA.t + 30, ARENA.b - 30); return; }
+  const last = u.pts[u.pts.length - 1], d = dist(p.x, p.y, last.x, last.y);
+  const cap = u.kind === 'line' ? ULT_LINE_MAX : ULT_LINK_MAX;
+  if (d < 10 || u.len >= cap) return;
+  u.pts.push({ x: p.x, y: p.y }); u.len += d;
+  if (u.kind === 'link') {
+    for (const e of G.enemies) {
+      if (e.dead || u.linked.includes(e)) continue;
+      if (segDist(last.x, last.y, p.x, p.y, e.x, e.y) <= e.r + 8) { u.linked.push(e); burst(e.x, e.y, u.U.color, 10, 220); }
+    }
+  }
+}
+function endUlt(up) {
+  const u = G.ult;
+  if (!u) return;
+  if (u.kind === 'steer') { if (u.t >= 0.25) launchUlt(); else cancelUlt(); return; }   // a mere touch cancels
+  if (up && (u.kind === 'line' ? u.len >= 80 : u.linked.length > 0)) launchUlt(); else cancelUlt();
+}
+function cancelUlt() { G.ult = null; G.state = 'aim'; }        // still armed: drag again
+function launchUlt() {
+  const u = G.ult, U = u.U, mb = member();
+  const list = u.kind === 'line' ? livingRow().filter(e => polyDist(u.pts, e.x, e.y) <= e.r + ULT_LINE_REACH)
+    : (u.kind === 'link' ? u.linked : u.caught).filter(e => !e.dead);
+  const mult = 1 + COUNTER_STEP * G.counter;
+  G.counter = 0; mb.en = 0; G.ultArmed = false; G.stats.ults++;
+  G.ult = null;
+  if (ptr && ptr.mode === 'ult') ptr.mode = 'held';
+  playAct({ kind: 'ult', U, P: mb.P, u, list, mult, target: list[0] || null });
+}
+function updateUlt(dt) {
+  const u = G.ult;
+  if (!u || G.state !== 'ult') return;
+  u.t += dt;
+  if (!(ptr && ptr.mode === 'ult')) {            // the finger is gone (settings opened, phone turned)
+    if (u.kind === 'steer' && u.t >= 0.25) launchUlt(); else cancelUlt();
+    return;
+  }
+  if (u.kind !== 'steer') return;
+  const k = Math.min(1, dt * 12);
+  u.x += (u.tx - u.x) * k; u.y += (u.ty - u.y) * k;
+  for (const e of G.enemies) {
+    if (e.dead || u.caught.includes(e) || dist(u.x, u.y, e.x, e.y) > e.r + ULT_STEER_R) continue;
+    u.caught.push(e); e.kb = 0.6;
+    burst(e.x, e.y, u.U.color, 14, 260);
+  }
+  if (u.t >= u.U.dur) launchUlt();
+}
+
+// ---- enemy turn: dodge (left) or block (right) ----------------------------------------------
+function startEnemyTurn() {
+  G.state = 'enemy';
+  G.queue = [];
+  for (const e of G.enemies) if (!e.dead) e.T.hits.forEach((_, i) => G.queue.push({ e, i }));
+  banner('敵方回合', teach('攻擊打到前，把球拖進左邊「閃」或右邊「擋」'));
+  later(0.5, nextAttack);
+}
+function nextAttack() {
+  if (G.state !== 'enemy') return;
+  if (G.pendingUlt != null) {                    // an ultimate was queued: it cuts in before this attack
+    const i = G.pendingUlt, m = G.party[i];
+    G.pendingUlt = null;
+    if (!m.dead && m.en >= ENERGY_MAX && G.enemies.some(e => !e.dead)) {
+      armUlt(i, 'enemy');
+      G.state = 'aim'; G.cursor.homing = true;
+      if (ptr && ptr.mode !== 'ui') ptr.mode = 'held';
+      banner('插入大招', m.name + '「' + m.P.ult.name + '」');
+      return;
+    }
+  }
+  const a = G.queue.shift();
+  if (!a) { endEnemyTurn(); return; }
+  if (a.e.dead) { nextAttack(); return; }
+  G.def = { a, phase: 'tele', t: 0, teleDur: a.i > 0 ? 0.35 : a.e.T.tele, dur: settings.window, circles: [], kind: null, hit: null };
+}
+function openWindow() {
+  const D = G.def, T = D.a.e.T, k = settings.size;
+  D.circles = [makeCircle('dodge', CIRCLE_R * k), makeCircle('block', CIRCLE_R * k)];
+  D.phase = 'window'; D.t = 0; D.dur = settings.window;
+}
+function makeCircle(kind, r) {
+  const Z = ZONES[kind];
+  let x = 0, y = 0;
+  for (let k = 0; k < 200; k++) {
+    x = rnd(Z.l + r, Z.r - r); y = rnd(Z.t + r, Z.b - r);
+    const clear = dist(x, y, CURSOR_HOME.x, CURSOR_HOME.y) > r + CURSOR_R + 70 && dist(x, y, G.cursor.x, G.cursor.y) > r + CURSOR_R + 70 &&
+      dist(x, y, HOME.x, HOME.y) > r + HERO_R + 20 &&
+      G.party.every((m, i) => { const R = panelRow(i); return x < R.x - r - 8 || x > R.x + R.w + r + 8 || y < R.y - r - 8 || y > R.y + R.h + r + 8; });
+    if (clear) break;
+  }
+  return { kind, r, x, y };
+}
+// Check the whole path the ball moved along this step; take the circle it reaches first.
+function checkCircles(ox = G.cursor.x, oy = G.cursor.y) {
+  const D = G.def;
+  if (!D || D.phase !== 'window') return;
+  const dx = G.cursor.x - ox, dy = G.cursor.y - oy, L2 = dx * dx + dy * dy;
+  let best = null, bestT = 2;
+  for (const c of D.circles) {
+    const t = L2 ? clamp(((c.x - ox) * dx + (c.y - oy) * dy) / L2, 0, 1) : 1;
+    if (dist(ox + dx * t, oy + dy * t, c.x, c.y) <= c.r && t < bestT) { best = c; bestT = t; }
+  }
+  if (best) resolveDef(best.kind, best);
+}
+function resolveDef(kind, c) {
+  const D = G.def, e = D.a.e, h = G.hero;
+  let dmg = e.T.hits[D.a.i];
+  if (e.weak) dmg = Math.max(1, Math.round(dmg / 2));
+  if (D.a.i === e.T.hits.length - 1) e.weak = false;
+  D.react = D.t;
+  D.atkP = D.phase === 'window' ? Math.min(1, D.t / D.dur) : 1;
+  D.phase = 'result'; D.t = 0; D.kind = kind; D.hit = c || null; D.fxDone = false;
+  const tx = h.x + 40, ty = h.y - HERO_R - 40;
+  let taken = dmg;
+  if (kind === 'dodge') {
+    taken = 0; G.stats.dodge++; h.dodgeT = 0.4; gainEnergy(ENERGY_DODGE);
+    G.counter = Math.min(COUNTER_MAX, G.counter + 1);
+    popText('閃開', tx, ty, '#8fd3ff', 44);
+  } else if (kind === 'block') {
+    taken = Math.max(1, Math.round(dmg * BLOCK_TAKEN)); G.stats.block++; h.guard = 0.55; gainEnergy(ENERGY_BLOCK);
+    popText('擋下', tx, ty, '#ffb35c', 44);
+  } else {
+    G.stats.hit++; h.hurt = 0.35; G.shake = Math.max(G.shake, 14);
+    popText('被打中', tx, ty, '#ff7b6b', 42);
+  }
+  if (taken > 0 && G.shield > 0) {              // 岩甲 soaks it up first
+    const ab = Math.min(G.shield, taken);
+    G.shield -= ab; taken -= ab;
+    popText('護盾 -' + ab, h.x - 30, h.y - HERO_R - 96, '#d9c8a0', 32);
+  }
+  if (taken > 0) {
+    const mb = member(), dealt = Math.min(taken, mb.hp);
+    mb.hp -= dealt; G.stats.taken += dealt; syncHp();
+    popText('-' + taken, h.x + HERO_R + 40, h.y - 20, '#ff9b8b', 36);
+    if (mb.hp <= 0) {
+      mb.dead = true; mb.en = 0;
+      popText(mb.name + ' 倒下', h.x + 90, h.y - HERO_R - 100, '#ff7b6b', 40);
+      if (!nextActive()) { G.state = 'over'; later(0.9, () => endGame(false)); }
+      else G.fellThisTurn = true;
+    }
+  }
+}
+function updateDef(dt) {
+  const D = G.def;
+  if (!D) return;
+  D.t += dt;
+  const e = D.a.e;
+  if (D.phase === 'tele') {
+    e.tele = Math.min(1, D.t / D.teleDur);
+    if (D.t >= D.teleDur) { e.tele = 0; openWindow(); }
+  } else if (D.phase === 'window') {
+    checkCircles();
+    if (G.def === D && D.phase === 'window' && D.t >= D.dur) resolveDef('none', null);
+  } else if (D.phase === 'result') {
+    e.lunge = Math.max(0, Math.sin(Math.min(1, D.t / 0.4) * Math.PI));
+    if (D.t >= 0.5) {
+      e.lunge = 0;
+      G.def = null;
+      if (ptr && ptr.mode === 'def') ptr.mode = 'held'; // the held finger re-engages on its next move (see pointermove)
+      G.cursor.homing = true;
+      later(0.1, nextAttack);
+    }
+  }
+}
+function endEnemyTurn() {
+  G.def = null;
+  G.round++;
+  G.cursor.homing = true;
+  if (ptr && ptr.mode !== 'ui') ptr.mode = 'held';   // a finger still down from the enemy turn never fires by accident
+  placeEnemies(G.enemies.filter(e => !e.dead));
+  if (!G.fellThisTurn) nextActive();
+  G.fellThisTurn = false;
+  G.state = 'aim';
+  banner('你的回合', member().name + ' 上場' + (G.counter ? '，下一招 +' + Math.round(G.counter * COUNTER_STEP * 100) + '%' : ''));
+}
+function endGame(won) {
+  paused = true;
+  ptr = null;
+  const s = G.stats;
+  document.getElementById('endTitle').textContent = won ? '過關！' : '全隊倒下';
+  const rows = [['打贏', s.wins + '／' + GROUPS.length + ' 場'], ['連到的進場技', s.links + ' 個'],
+    ['出招次數', s.shots + ' 次'], ['大招', s.ults + ' 次'], ['總傷害', s.dmg + ' 點'],
+    ['閃開', s.dodge + ' 次'], ['擋下', s.block + ' 次'], ['被打中', s.hit + ' 次'], ['受到傷害', s.taken + ' 點'],
+    ['還站著', G.party.filter(m => !m.dead).map(m => m.name).join('、') || '沒有']];
+  document.getElementById('endStats').innerHTML = rows.map(([a, b]) => '<li><span>' + a + '</span><b>' + b + '</b></li>').join('');
+  show('end');
+}
+
+// ---- main screen: walk with the joystick; get too close and a group attacks -------------------
+function makeWorld() {
+  const r = seeded(7), trees = [], tufts = [];
+  const clearOf = (x, y, d) => GROUPS.every(g => dist(x, y, g.at.x, g.at.y) > d) && dist(x, y, START.x, START.y) > d;
+  for (let k = 0; k < 6000 && trees.length < 46; k++) {
+    const x = 90 + r() * (WORLD.w - 180), y = 90 + r() * (WORLD.h - 180), rad = 40 + r() * 40;
+    if (clearOf(x, y, 260) && trees.every(t => dist(x, y, t.x, t.y) > t.r + rad + 90)) trees.push({ x, y, r: rad });
+  }
+  for (let i = 0; i < 420; i++) tufts.push({ x: r() * WORLD.w, y: r() * WORLD.h, s: 0.6 + r() * 0.8, c: r() < 0.5 });
+  const trail = [];                              // the two followers walk where the leader walked
+  for (let i = 0; i < 40; i++) trail.push({ x: START.x, y: START.y + (40 - i) * 6 });
+  return {
+    px: START.x, py: START.y, face: { x: 0, y: -1 }, trail, trees, tufts, safe: 1, walk: 0,
+    groups: GROUPS.map((g, i) => ({ i, g, x: g.at.x, y: g.at.y, wx: g.at.x, wy: g.at.y, wt: 0, alive: true, chase: false })),
+  };
+}
+function joyVec() {
+  const dx = ptr.x - ptr.sx, dy = ptr.y - ptr.sy, d = Math.hypot(dx, dy);
+  if (!d) return { x: 0, y: 0, m: 0 };
+  return { x: dx / d, y: dy / d, m: Math.min(1, d / JOY_R) };
+}
+function pushOut(o, kx, ky, r) {
+  for (const t of G.world.trees) {
+    const dx = o[kx] - t.x, dy = o[ky] - t.y, d = Math.hypot(dx, dy), m = t.r + r;
+    if (d < m && d > 0.001) { o[kx] = t.x + dx / d * m; o[ky] = t.y + dy / d * m; }
+  }
+}
+function toolRect(i) { const T = L.tools, h = T.h / TOOLS.length; return { x: T.x, y: T.y + i * h, w: T.w, h }; }
+function tapTool(i) {
+  if (i === 0) { G.showParty = !G.showParty; return; }
+  const R = toolRect(i);
+  popText('原型還沒做', R.x - 90, R.y + R.h / 2, '#f3ead8', 24);
+}
+function updateExplore(dt) {
+  const w = G.world;
+  w.safe = Math.max(0, w.safe - dt);
+  let mv = 0;
+  if (ptr && ptr.mode === 'joy') {
+    const v = joyVec();
+    if (v.m > 0.12) {
+      w.px += v.x * WALK_SPEED * v.m * dt; w.py += v.y * WALK_SPEED * v.m * dt;
+      w.face = { x: v.x, y: v.y }; mv = v.m;
+    }
+  }
+  w.px = clamp(w.px, 40, WORLD.w - 40); w.py = clamp(w.py, 40, WORLD.h - 40);
+  pushOut(w, 'px', 'py', 30);
+  w.walk += dt * mv * 12;
+  const last = w.trail[w.trail.length - 1];
+  if (dist(last.x, last.y, w.px, w.py) > 6) { w.trail.push({ x: w.px, y: w.py }); if (w.trail.length > 60) w.trail.shift(); }
+  for (const gr of w.groups) {
+    if (!gr.alive) continue;
+    gr.chase = w.safe <= 0 && dist(gr.x, gr.y, w.px, w.py) < AGGRO_R;
+    let tx = gr.wx, ty = gr.wy, sp = WANDER_SPEED;
+    if (gr.chase) { tx = w.px; ty = w.py; sp = CHASE_SPEED; }
+    else {
+      gr.wt -= dt;
+      if (gr.wt <= 0 || dist(gr.x, gr.y, gr.wx, gr.wy) < 8) {
+        const a = rnd(0, Math.PI * 2), rad = rnd(0, 150);
+        gr.wt = rnd(1.5, 3.5); gr.wx = gr.g.at.x + Math.cos(a) * rad; gr.wy = gr.g.at.y + Math.sin(a) * rad;
+      }
+      tx = gr.wx; ty = gr.wy;
+    }
+    const u = norm(tx - gr.x, ty - gr.y), step = Math.min(dist(tx, ty, gr.x, gr.y), sp * dt);
+    gr.x += u.x * step; gr.y += u.y * step;
+    pushOut(gr, 'x', 'y', 44);
+    if (gr.chase && dist(gr.x, gr.y, w.px, w.py) < CONTACT_R) { startEncounter(gr); return; }
+  }
+}
+
+// ---- a group attacks: slow motion, the three run out, link their entry skills, then fight ------
+function startEncounter(gr) {
+  G.state = 'intro';
+  if (ptr) ptr.mode = 'held';                    // the walking finger must lift before it can link
+  G.intro = { gr, phase: 'slow', t: 0, linked: [], pts: [], full: false, goDur: 1 };
+  G.shake = Math.max(G.shake, 10);
+  G.showParty = false;
+}
+// The members who stand, the one up next first (it takes the middle).
+function introMembers() {
+  const out = [];
+  for (let k = 0; k < G.party.length; k++) { const i = (G.active + k) % G.party.length; if (!G.party[i].dead) out.push(i); }
+  return out;
+}
+function introPos(k) {
+  const S = L.intro[k], I = G.intro;
+  const p = I.phase === 'slow' ? 0 : I.phase === 'link' ? Math.min(1, I.t / 0.5) : 1, e = 1 - Math.pow(1 - p, 3);
+  const from = k === 0 ? { x: S.x, y: H + 300 } : k === 1 ? { x: -220, y: S.y } : { x: W + 220, y: S.y };
+  return { x: from.x + (S.x - from.x) * e, y: from.y + (S.y - from.y) * e, k: S.k, run: p < 1 };
+}
+function bubblePos(k) { const P = introPos(k); return { x: P.x, y: P.y - 175 * P.k }; }
+function canLink() { const I = G.intro; return !!I && I.phase === 'link' && I.t >= 0.4; }
+function linkCheck(a, b) {
+  const I = G.intro;
+  if (!canLink()) return;
+  const mem = introMembers();
+  mem.forEach((i, k) => {
+    if (I.linked.includes(k)) return;
+    const B = bubblePos(k);
+    if (segDist(a.x, a.y, b.x, b.y, B.x, B.y) <= 72) { I.linked.push(k); burst(B.x, B.y, G.party[i].P.color, 14, 260); }
+  });
+  if (I.linked.length === mem.length) fireEntry(); // everyone linked: no need to wait for the finger to lift
+}
+function updateIntro(dt) {
+  const I = G.intro, w = G.world, gr = I.gr;
+  I.t += dt;
+  if (I.phase !== 'go' && dist(gr.x, gr.y, w.px, w.py) > 56) {   // the monsters' leap, in slow motion
+    const u = norm(w.px - gr.x, w.py - gr.y), sp = I.phase === 'slow' ? 700 : 200;
+    gr.x += u.x * sp * SLOWMO * dt; gr.y += u.y * sp * SLOWMO * dt;
+  }
+  if (I.phase === 'slow' && I.t >= 0.8) { I.phase = 'link'; I.t = 0; }
+  else if (I.phase === 'link' && I.t >= 0.5 + LINK_TIME) fireEntry();
+  else if (I.phase === 'go' && I.t >= I.goDur) startBattle();
+}
+function fireEntry() {
+  const I = G.intro;
+  if (!I || I.phase !== 'link') return;
+  const mem = introMembers();
+  I.phase = 'go'; I.t = 0; I.pts = [];
+  I.full = I.linked.length >= 3;
+  I.goDur = I.linked.length ? 0.5 + I.linked.length * 0.35 + 0.7 : 1;
+  if (ptr && ptr.mode === 'link') ptr.mode = 'held';
+  I.linked.forEach((k, n) => later(0.35 + n * 0.35, () => {
+    if (G.intro !== I) return;
+    const b = bubblePos(k);
+    burst(b.x, b.y, G.party[mem[k]].P.color, 22, 360);
+    G.shake = Math.max(G.shake, 6);
+  }));
+  G.stats.links += I.linked.length;
+}
+function startBattle() {
+  const I = G.intro, mem = introMembers(), mult = I.full ? FULL_LINK : 1;
+  const fx = I.linked.map(k => G.party[mem[k]]);
+  const B = { gr: I.gr, waves: I.gr.g.waves, no: G.stats.wins + 1 };
+  Object.assign(G, { battle: B, intro: null, shield: 0, counter: 0, round: 1, fellThisTurn: false, fade: 0.8, fadeCol: '255,255,255' });
+  const h = G.hero;
+  h.enter = 0.5; h.fl = null; h.fr = null; h.atk = 0; h.guard = 0;
+  G.cursor.x = CURSOR_HOME.x; G.cursor.y = CURSOR_HOME.y; G.cursor.homing = false;
+  spawnWave(0);
+  for (const m of fx) {
+    m.en = Math.min(ENERGY_MAX, m.en + ENTRY_EN);
+    const E = m.P.entry;
+    if (E.kind === 'shield') G.shield += Math.round(E.v * mult);
+    else if (E.kind === 'weak') for (const e of G.enemies) e.weak = true;
+    else if (E.kind === 'strike') later(0.9, () => {
+      if (G.battle !== B) return;
+      for (const e of G.enemies) if (!e.dead) { damage(e, E.v * mult, e.x, e.y - e.r * 0.4, true); burst(e.x, e.y, m.P.basic.color, 12, 300); }
+    });
+  }
+  const names = fx.map(m => m.P.entry.name).join('＋');
+  banner('戰鬥開始！', names ? names + (I.full ? '　全連 1.5 倍' : '') : member().name + ' 上場' + teach('：點敵人普攻，往後拉放技能'));
+}
+
+// ---- effects --------------------------------------------------------------------------------
+function burst(x, y, color, n, speed) {
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2, s = speed * (0.3 + Math.random() * 0.7);
+    G.parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0.35 + Math.random() * 0.25, max: 0.6, color, size: 3 + Math.random() * 4 });
+  }
+}
+function popText(text, x, y, color, size) { G.texts.push({ text, x, y, color, size, life: 0.9 }); }
+function tickFx(dt) {
+  for (const p of G.parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 1 - dt * 4; p.vy *= 1 - dt * 4; p.life -= dt; }
+  G.parts = G.parts.filter(p => p.life > 0);
+  for (const t of G.texts) { t.y -= 60 * dt; t.life -= dt; }
+  G.texts = G.texts.filter(t => t.life > 0);
+  for (const r of G.rings) { r.life -= dt; r.r += (r.max - r.r) * Math.min(1, dt * 14); }
+  G.rings = G.rings.filter(r => r.life > 0);
+  G.fade = Math.max(0, G.fade - dt * 2.2);
+}
+
+// ---- the hero's fighting poses ----------------------------------------------------------------
+// Which way the hero faces and which pose it should be in right now.
+function heroFrame() {
+  const h = G.hero, A = G.act;
+  let f = norm(L.look.x - h.x, L.look.y - h.y), pose = 'idle';
+  if (G.state === 'aim' && ptr && ptr.mode === 'aim') {
+    const px = ptr.x - ptr.sx, py = ptr.y - ptr.sy, raw = Math.hypot(px, py);
+    if (raw >= PULL_MIN) { f = { x: -px / raw, y: -py / raw }; pose = raw < SKILL_SPLIT ? 's1' : 's2'; }
+  }
+  if (G.ultArmed || G.state === 'ult' || (A && A.kind === 'ult')) pose = 'ult';
+  if (h.guard > 0) pose = 'guard';
+  if (A && A.kind === 'move') {                  // wind up, then strike toward the target
+    f = norm(A.target.x - h.x, A.target.y - h.y);
+    pose = A.t < 0.18 ? ['idle', 's1', 's2'][A.tier] : 'hit' + A.tier;
+  }
+  return { f, pose };
+}
+// Where the two fists go for a pose: offsets from the head, plus `fw` along the facing and `sd` to the side.
+function poseFists(pose, f) {
+  const h = G.hero, k = HERO_R / 74, s = { x: -f.y, y: f.x };
+  const P = (ax, ay, fw, sd) => ({ x: h.x + (ax + f.x * fw + s.x * sd) * k, y: h.y + (ay + f.y * fw + s.y * sd) * k });
+  switch (pose) {
+    case 's1': return [P(-40, 20, 175, -30), P(125, 30, -10, 0)];    // lead fist thrust toward the target, back fist cocked
+    case 's2': return [P(-120, -110, 0, 0), P(120, -110, 0, 0)];      // both fists raised high, either side of the head
+    case 'ult': return [P(-190, -10, 0, 0), P(190, -10, 0, 0)];       // arms flung out wide
+    case 'guard': return [P(0, 10, 125, -40), P(0, 10, 125, 40)];     // forearms up in front
+    case 'hit0': return [P(-62, 30, 20, 0), P(0, 0, 200, 14)];        // a quick jab
+    case 'hit1': return [P(-62, 30, 20, 0), P(0, 0, 215, 0)];         // a full throw
+    case 'hit2': return [P(0, 0, 180, -22), P(0, 0, 180, 22)];        // both fists slam forward
+    default: return [P(-105, -10, 40, 0), P(105, -10, 40, 0)];        // fists up either side of the head, ready
+  }
+}
+function updateHero(dt) {
+  const h = G.hero;
+  h.flash = Math.max(0, h.flash - dt); h.hurt = Math.max(0, h.hurt - dt);
+  h.guard = Math.max(0, h.guard - dt); h.dodgeT = Math.max(0, h.dodgeT - dt);
+  h.atk = Math.max(0, h.atk - dt); h.enter = Math.max(0, h.enter - dt);
+  const fr = heroFrame(), tg = poseFists(fr.pose, fr.f);
+  if (!h.fl) { h.fl = { x: tg[0].x, y: tg[0].y }; h.fr = { x: tg[1].x, y: tg[1].y }; }
+  const k = Math.min(1, dt * (G.act ? 26 : 16));
+  h.fl.x += (tg[0].x - h.fl.x) * k; h.fl.y += (tg[0].y - h.fl.y) * k;
+  h.fr.x += (tg[1].x - h.fr.x) * k; h.fr.y += (tg[1].y - h.fr.y) * k;
+}
+
+// ---- main loop ------------------------------------------------------------------------------
+function update(dt) {
+  if (tut.on && tutCheck()) return;
+  tickFx(dt);
+  if (G.hitstop > 0) { G.hitstop -= dt; return; }
+  for (let i = G.timers.length - 1; i >= 0; i--) {
+    const tm = G.timers[i];
+    tm.t -= dt;
+    if (tm.t <= 0) { G.timers.splice(i, 1); tm.fn(); }
+  }
+  if (G.banner) { G.banner.t += dt; if (G.banner.t > G.banner.dur) G.banner = null; }
+  if (G.state === 'explore' || G.state === 'intro') {
+    if (G.state === 'explore') updateExplore(dt); else updateIntro(dt);
+    G.shake = Math.max(0, G.shake - dt * 40);
+    return;
+  }
+  const k = Math.min(1, dt * 5);
+  for (const e of G.enemies) {
+    e.x += (e.tx - e.x) * k; e.y += (e.ty - e.y) * k;
+    e.flash = Math.max(0, e.flash - dt); e.kb = Math.max(0, e.kb - dt * 4);
+    if (e.dead) e.deathT += dt;
+  }
+  updateHero(dt);
+  const c = G.cursor;
+  if (c.homing && !(ptr && ptr.mode === 'def')) {
+    const kk = Math.min(1, dt * 9);
+    c.x += (CURSOR_HOME.x - c.x) * kk; c.y += (CURSOR_HOME.y - c.y) * kk;
+    if (dist(c.x, c.y, CURSOR_HOME.x, CURSOR_HOME.y) < 0.5) { c.x = CURSOR_HOME.x; c.y = CURSOR_HOME.y; c.homing = false; }
+  }
+  updateAct(dt);
+  updateUlt(dt);
+  if (G.def) updateDef(dt);
+  G.shake = Math.max(0, G.shake - dt * 40);
+}
+
+// ---- drawing --------------------------------------------------------------------------------
+function circlePath(x, y, r) { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); }
+function rr(x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+}
+function text(s, x, y, size, color, align, weight) {
+  ctx.font = (weight || 700) + ' ' + size + 'px ' + FONT;
+  ctx.textAlign = align || 'center'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = color; ctx.fillText(s, x, y);
+}
+function outlined(s, x, y, size, color, align) {
+  ctx.font = '900 ' + size + 'px ' + FONT;
+  ctx.textAlign = align || 'center'; ctx.textBaseline = 'middle';
+  ctx.lineWidth = Math.max(4, size / 6); ctx.strokeStyle = 'rgba(10,14,12,0.85)'; ctx.strokeText(s, x, y);
+  ctx.fillStyle = color; ctx.fillText(s, x, y);
+}
+function bar(x, y, w, h, v, color) {
+  rr(x, y, w, h, h / 2); ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fill();
+  if (v > 0) { rr(x, y, Math.max(h, w * v), h, h / 2); ctx.fillStyle = color; ctx.fill(); }
+}
+
+function render() {
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = '#101612';
+  ctx.fillRect(0, 0, cvs.width, cvs.height);
+  if (!G) return;
+  const sh = paused ? 0 : G.shake;
+  const sx = sh ? (Math.random() * 2 - 1) * sh : 0, sy = sh ? (Math.random() * 2 - 1) * sh : 0;
+  ctx.setTransform(dpr * scale, 0, 0, dpr * scale, dpr * (offX + sx * scale), dpr * (offY + sy * scale));
+  if (G.state === 'explore' || G.state === 'intro') {
+    ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
+    drawWorld();
+    if (G.state === 'intro') drawIntro(); else drawMapHud();
+    ctx.restore();
+    drawFx();
+  } else {
+    const cam = actCam();                         // during an attack scene the camera leans in on the target
+    if (cam) {
+      ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
+      ctx.translate(cam.x, cam.y); ctx.scale(cam.z, cam.z); ctx.translate(-cam.x, -cam.y);
+    }
+    drawBoard();
+    drawEnemies();
+    if (!cam) drawParty();                        // under the defence layer, so a circle is never hidden by it
+    drawAim();
+    drawHero();
+    drawActFx();
+    drawUlt();
+    drawDefense();
+    drawCursor();
+    drawFx();
+    if (cam) { ctx.restore(); partyDim = heroLunge() ? 0.3 : 1; drawParty(); partyDim = 1; }
+    drawHud();
+    drawCutIn();
+  }
+  drawBanner();
+  if (G.fade > 0) { ctx.fillStyle = 'rgba(' + G.fadeCol + ',' + Math.min(1, G.fade) + ')'; ctx.fillRect(0, 0, W, H); }
+}
+function drawBoard() {
+  ctx.fillStyle = '#18221c'; ctx.fillRect(0, 0, W, H);
+  rr(ARENA.l, ARENA.t, ARENA.r - ARENA.l, ARENA.b - ARENA.t, 18);
+  ctx.fillStyle = '#21302a'; ctx.fill();
+  ctx.lineWidth = 4; ctx.strokeStyle = '#3d5447'; ctx.stroke();
+}
+function drawEnemies() { for (const e of G.enemies) drawEnemy(e); }
+function drawEnemy(e) {
+  const D = G.def;
+  let a = 1;
+  if (e.dead) { a = Math.max(0, 1 - e.deathT / 0.45); if (a <= 0) return; }
+  let x = e.x, y = e.y;
+  if (e.lunge) {
+    const u = norm(G.hero.x - x, G.hero.y - y);
+    x += u.x * 110 * e.lunge; y += u.y * 110 * e.lunge;
+  }
+  if (e.kb > 0) { const u = norm(x - G.hero.x, y - G.hero.y); x += u.x * 28 * e.kb; y += u.y * 28 * e.kb; }
+  y -= enemyLift(e);
+  ctx.globalAlpha = a;
+  if (D && D.a.e === e) {
+    const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 70);
+    circlePath(x, y, e.r + 12 + (D.phase === 'tele' ? 10 * e.tele : 0));
+    ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(255,90,70,' + (0.35 + 0.5 * pulse) + ')'; ctx.stroke();
+    if (D.phase === 'tele') outlined(e.T.move + '！', x, y - e.r * 1.08 - 60, 32, '#ff8b6b');
+  }
+  if (G.ult && (G.ult.linked.includes(e) || G.ult.caught.includes(e))) {  // linked by 萬棘 or caught by 旋風
+    ctx.lineWidth = 5; ctx.strokeStyle = G.ult.U.color;
+    for (let i = 0; i < 10; i++) {
+      const an = i * Math.PI / 5 + performance.now() / 600;
+      ctx.beginPath(); ctx.moveTo(x + Math.cos(an) * (e.r + 6), y + Math.sin(an) * (e.r + 6));
+      ctx.lineTo(x + Math.cos(an) * (e.r + 24), y + Math.sin(an) * (e.r + 24)); ctx.stroke();
+    }
+  }
+  ctx.beginPath(); ctx.ellipse(x, y, e.r * 0.92, e.r * 1.08, 0, 0, Math.PI * 2);
+  ctx.fillStyle = e.flash > 0 ? '#ffffff' : e.T.color; ctx.fill();
+  ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.stroke();
+  ctx.fillStyle = '#1a1410';
+  circlePath(x - e.r * 0.36, y + e.r * 0.2, e.r * 0.1); ctx.fill();
+  circlePath(x + e.r * 0.2, y + e.r * 0.24, e.r * 0.1); ctx.fill();
+  if (e.weak) {                                 // tangled by 纏藤
+    ctx.setLineDash([8, 8]); ctx.lineWidth = 5; ctx.strokeStyle = '#9ad07a';
+    circlePath(x, y, e.r + 8); ctx.stroke(); ctx.setLineDash([]);
+    if (x + e.r + 70 > W) text('纏住', x - e.r - 12, y, 25, '#9ad07a', 'right'); else text('纏住', x + e.r + 12, y, 25, '#9ad07a', 'left');
+  }
+  bar(x - e.r, y - e.r * 1.08 - 22, e.r * 2, 12, e.hp / e.maxHp, '#ff7b6b');
+  text(e.T.name + ' ' + e.hp, x, y + e.r * 1.08 + 24, 24, 'rgba(243,234,216,0.9)');
+  ctx.globalAlpha = 1;
+}
+let partyDim = 1;
+function drawParty() {
+  const now = performance.now();
+  if (G.shield > 0) outlined('岩甲護盾 ' + G.shield, PANEL.x, PANEL.y - 24, 24, '#d9c8a0', 'left');
+  G.party.forEach((m, i) => {
+    const R = panelRow(i), cy = R.y + R.h / 2, on = i === G.active, full = m.en >= ENERGY_MAX && !m.dead;
+    ctx.globalAlpha = (m.dead ? 0.45 : 1) * partyDim;
+    if (full) {                                 // ultimate ready: the status bar glows
+      const pl = 0.5 + 0.5 * Math.sin(now / 160);
+      rr(R.x - 5 - 3 * pl, R.y - 5 - 3 * pl, R.w + 10 + 6 * pl, R.h + 10 + 6 * pl, 18);
+      ctx.fillStyle = G.pendingUlt === i ? 'rgba(143,227,208,' + (0.35 + 0.3 * pl) + ')' : 'rgba(255,211,107,' + (on ? 0.3 + 0.3 * pl : 0.22 + 0.2 * pl) + ')'; ctx.fill();
+    }
+    rr(R.x, R.y, R.w, R.h, 14);
+    ctx.fillStyle = on ? hexA(m.P.color, 0.3) : 'rgba(12,18,15,0.75)'; ctx.fill();
+    ctx.lineWidth = on ? 4 : 2; ctx.strokeStyle = on ? m.P.color : 'rgba(243,234,216,0.25)'; ctx.stroke();
+    circlePath(R.x + 38, cy, 28); ctx.fillStyle = m.dead ? '#5a5a5a' : m.P.color; ctx.fill();
+    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.45)'; ctx.stroke();
+    text(m.P.glyph, R.x + 38, cy + 1, 28, '#1a1410');
+    text(m.name, R.x + 76, cy - 22, 24, on ? '#ffffff' : 'rgba(243,234,216,0.85)', 'left');
+    text(m.dead ? '倒下' : String(m.hp), R.x + R.w - 10, cy - 22, 23, m.dead ? '#ff7b6b' : '#f3ead8', 'right');
+    bar(R.x + 76, cy - 4, R.w - 88, 12, m.hp / m.maxHp, m.hp > m.maxHp * 0.3 ? '#8fcf7a' : '#ff7b6b');
+    bar(R.x + 76, cy + 16, R.w - 88, 10, m.en / ENERGY_MAX, full ? '#ffd36b' : '#6fb7e8');
+    ctx.globalAlpha = 1;
+    if (full && (G.state === 'aim' || canQueueUlt())) {
+      const pend = G.pendingUlt === i;
+      outlined(on && G.ultArmed ? '再點一次取消' : pend ? '下一下前插入' : '點這裡開大招', R.x + R.w + 14, cy, 26, pend ? '#8fe3d0' : '#ffd36b', 'left');
+    }
+  });
+}
+function drawAim() {
+  if (G.state !== 'aim' || !ptr || ptr.mode !== 'aim') return;
+  const px = ptr.x - ptr.sx, py = ptr.y - ptr.sy, raw = Math.hypot(px, py), d = Math.min(raw, PULL_MAX);
+  const m = moveFor(d);
+  if (raw > 6) {                                // a faint band where the finger pulls
+    const ex = ptr.sx + px / raw * d, ey = ptr.sy + py / raw * d;
+    ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(243,234,216,0.35)';
+    ctx.beginPath(); ctx.moveTo(ptr.sx, ptr.sy); ctx.lineTo(ex, ey); ctx.stroke();
+    circlePath(ex, ey, 9); ctx.fillStyle = m ? m.color : 'rgba(243,234,216,0.5)'; ctx.fill();
+  }
+  const lx = G.hero.x + L.label.dx, ly = G.hero.y + L.label.dy;
+  if (m) {
+    const t = enemyToward(-px / raw, -py / raw);
+    if (t) drawTargets(m, t);
+    outlined(m.name, lx, ly, 44, m.color);
+    for (let i = 0; i < 2; i++) {
+      circlePath(lx - 16 + i * 32, ly + 40, 9);
+      ctx.fillStyle = i < (d < SKILL_SPLIT ? 1 : 2) ? m.color : 'rgba(243,234,216,0.25)'; ctx.fill();
+    }
+  } else if (raw > 12) outlined('再拉遠一點', lx, ly, 30, 'rgba(243,234,216,0.85)');
+}
+// The crosshair on the enemy you aim at, and smaller marks on the others the move will hit too.
+function drawTargets(m, t) {
+  const now = performance.now(), tg = areaOf(m, t), h = G.hero;
+  if (m.area === 'pierce' && tg.length) {
+    ctx.setLineDash([10, 12]); ctx.lineWidth = 4; ctx.strokeStyle = hexA(m.color, 0.6);
+    ctx.beginPath(); ctx.moveTo(h.x, h.y); tg.forEach(q => ctx.lineTo(q.e.x, q.e.y)); ctx.stroke(); ctx.setLineDash([]);
+  }
+  for (const q of tg) {
+    const e = q.e, r = e.r + (q.main ? 22 : 14), spin = now / (q.main ? 400 : 700);
+    ctx.lineWidth = q.main ? 7 : 4; ctx.strokeStyle = q.main ? m.color : hexA(m.color, 0.65);
+    for (let i = 0; i < 4; i++) {
+      const a = spin + i * Math.PI / 2;
+      ctx.beginPath(); ctx.arc(e.x, e.y, r, a - 0.38, a + 0.38); ctx.stroke();
+    }
+    if (q.main) outlined('目標', e.x, e.y + e.r * 1.08 + 56, 24, m.color);
+  }
+}
+// Stroke a polyline up to a share of its length (for lines that grow).
+function strokePath(pts, share) {
+  let total = 0;
+  for (let i = 1; i < pts.length; i++) total += dist(pts[i - 1].x, pts[i - 1].y, pts[i].x, pts[i].y);
+  let left = total * share;
+  ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y);
+  for (let i = 1; i < pts.length && left > 0; i++) {
+    const a = pts[i - 1], b = pts[i], seg = dist(a.x, a.y, b.x, b.y), t = Math.min(1, left / (seg || 1));
+    ctx.lineTo(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t);
+    left -= seg;
+  }
+  ctx.stroke();
+}
+// While dragging an ultimate.
+function drawUlt() {
+  const u = G.ult;
+  if (!u || G.state !== 'ult') return;
+  const U = u.U, now = performance.now();
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  if (u.kind === 'line') {
+    ctx.setLineDash([16, 12]); ctx.lineWidth = 10; ctx.strokeStyle = hexA(U.color, 0.85);
+    strokePath(u.pts, 1); ctx.setLineDash([]);
+    const end = u.pts[u.pts.length - 1], spent = u.len >= ULT_LINE_MAX;
+    circlePath(end.x, end.y, 14); ctx.fillStyle = spent ? '#ff7b6b' : U.color; ctx.fill();
+    text(spent ? '線畫滿了' : '還能畫 ' + Math.round(100 - u.len / ULT_LINE_MAX * 100) + '%', end.x, end.y - 34, 22, '#f3ead8');
+  } else if (u.kind === 'link') {
+    ctx.lineWidth = 6; ctx.strokeStyle = hexA(U.color, 0.8); strokePath(u.pts, 1);
+    if (u.linked.length > 1) chainLine(u.linked, U.color, 1);
+    const end = u.pts[u.pts.length - 1];
+    outlined(u.linked.length ? '串了 ' + u.linked.length + ' 隻' : '劃過敵人', end.x, end.y - 40, 26, U.color);
+  } else {
+    whirl(u.x, u.y, 1, U.color, now);
+    ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(243,234,216,0.6)';
+    ctx.beginPath(); ctx.arc(u.x, u.y, ULT_STEER_R + 14, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0, 1 - u.t / U.dur)); ctx.stroke();
+    outlined(u.caught.length ? '捲到 ' + u.caught.length + ' 隻' : '去捲敵人', u.x, u.y - ULT_STEER_R - 44, 26, U.color);
+  }
+  ctx.lineCap = 'butt'; ctx.lineJoin = 'miter';
+}
+function chainLine(list, color, share) {
+  ctx.lineWidth = 4; ctx.strokeStyle = color; ctx.setLineDash([10, 8]);
+  strokePath(list.map(e => ({ x: e.x, y: e.y })), share); ctx.setLineDash([]);
+}
+function whirl(x, y, s, color, now) {
+  for (let i = 0; i < 3; i++) {
+    const r = (22 + i * 14) * s, an = now / (180 - i * 40) + i;
+    ctx.lineWidth = (6 - i) * Math.max(1, s * 0.7); ctx.strokeStyle = hexA(color, 0.85 - i * 0.2);
+    ctx.beginPath(); ctx.arc(x, y, r, an, an + Math.PI * 1.3); ctx.stroke();
+  }
+}
+// The attack scene's own effects, drawn in the arena (the camera lean is already applied).
+function drawActFx() {
+  const A = G.act;
+  if (!A) return;
+  const t = A.t, an = A.anim, h = G.hero, now = performance.now();
+  const col = A.kind === 'move' ? A.m.color : A.U.color, main = A.target;
+  const tgs = A.kind === 'move' ? A.tg.map(q => q.e) : A.list;
+  let from = { x: h.x, y: h.y - HERO_R };
+  if (main) { const u = norm(main.x - h.x, main.y - h.y); from = { x: h.x + u.x * HERO_R * 1.3, y: h.y + u.y * HERO_R * 1.3 }; }
+  const fly = (t0, t1, b, arc) => {               // something thrown from the hero, reaching b at t1
+    if (t < t0 || t > t1) return null;
+    const p = (t - t0) / (t1 - t0);
+    return { x: from.x + (b.x - from.x) * p, y: from.y + (b.y - from.y) * p - Math.sin(p * Math.PI) * (arc || 0), p, a: Math.atan2(b.y - from.y, b.x - from.x) };
+  };
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  switch (A.style) {
+    case 'dash': {                               // speed lines as the hero rushes in
+      if (t > 0.12 && t < an.hit[0] + 0.05) {
+        const u = norm(main.x - h.x, main.y - h.y), sd = { x: -u.y, y: u.x };
+        ctx.lineWidth = 5; ctx.strokeStyle = hexA(col, 0.55);
+        for (let i = -2; i <= 2; i++) {
+          const ox = sd.x * i * 26, oy = sd.y * i * 26, k = 0.5 + 0.25 * ((i + 2) % 3);
+          ctx.beginPath(); ctx.moveTo(main.x - u.x * 300 * k + ox, main.y - u.y * 300 * k + oy); ctx.lineTo(main.x - u.x * 70 + ox, main.y - u.y * 70 + oy); ctx.stroke();
+        }
+      }
+      break;
+    }
+    case 'slash': case 'blades': {               // crescent blades fly in
+      an.hit.forEach((ht, j) => {
+        const b = A.style === 'slash' ? main : (A.tg[j] ? A.tg[j].e : main);
+        const q = fly(ht - 0.26, ht, b, A.style === 'slash' ? 0 : 40 * (j - 1));
+        if (q) crescent(q.x, q.y, q.a, 36, col);
+      });
+      break;
+    }
+    case 'shards': {                             // three rocks, one after another
+      an.hit.forEach((ht, j) => {
+        const q = fly(ht - 0.24, ht, { x: main.x + (j - 1) * 14, y: main.y }, 80);
+        if (q) rock(q.x, q.y, 22, '#b9a58a', q.p * 9 + j);
+      });
+      break;
+    }
+    case 'spike': {                              // spikes burst up under the target
+      const g = easeOut((t - (an.hit[0] - 0.12)) / 0.14) * clamp((A.dur - t) / 0.3, 0, 1);
+      if (g > 0) spikes(main, g, col, 5);
+      break;
+    }
+    case 'gust': {                               // a straight gale through the target and on to the one behind
+      const g = easeOut((t - 0.22) / 0.2), fade = clamp((A.dur - 0.15 - t) / 0.3, 0, 1);
+      if (g > 0 && fade > 0) {
+        const pts = [from].concat(tgs.map(e => ({ x: e.x, y: e.y })));
+        if (pts.length === 2) { const u = norm(main.x - from.x, main.y - from.y); pts.push({ x: main.x + u.x * 260, y: main.y + u.y * 260 }); }
+        ctx.globalAlpha = fade;
+        ctx.lineWidth = 46 * g; ctx.strokeStyle = hexA(col, 0.3); strokePath(pts, g);
+        ctx.lineWidth = 12 * g; ctx.strokeStyle = 'rgba(255,255,255,0.8)'; strokePath(pts, g);
+        ctx.globalAlpha = 1;
+      }
+      break;
+    }
+    case 'vines': {                              // vines climb up and wrap
+      const g = easeOut((t - 0.25) / 0.3);
+      if (g > 0) tgs.forEach((e, k) => vines(e, g, col, k));
+      break;
+    }
+    case 'burst': {                              // a seed lands and blows up into thorns
+      const q = fly(0.22, an.hit[0], main, 90);
+      if (q) { circlePath(q.x, q.y, 13); ctx.fillStyle = col; ctx.fill(); }
+      const p = (t - an.hit[0]) / 0.4;
+      if (p > 0 && p < 1) { ctx.globalAlpha = 1 - p; star(main.x, main.y, 40 + 130 * easeOut(p), 14, col); ctx.globalAlpha = 1; }
+      break;
+    }
+    case 'slam': {                               // a shadow grows where the hero will land
+      if (t < an.peak) {
+        const g = easeOut(t / an.peak);
+        ctx.beginPath(); ctx.ellipse(main.x, main.y + main.r * 0.9, 80 * g, 24 * g, 0, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(0,0,0,' + 0.4 * g + ')'; ctx.fill();
+      }
+      break;
+    }
+    case 'crack': {                              // the drawn line splits open
+      const p = easeOut((t - an.cut) / 0.4), fade = clamp((A.dur - t) / 0.4, 0, 1);
+      if (p > 0 && A.u.pts.length > 1) {
+        ctx.globalAlpha = fade;
+        ctx.lineWidth = 26; ctx.strokeStyle = 'rgba(255,179,92,0.35)'; strokePath(A.u.pts, p);
+        ctx.lineWidth = 12; ctx.strokeStyle = '#2a1a10'; strokePath(A.u.pts, p);
+        ctx.lineWidth = 4; ctx.strokeStyle = '#ffb35c'; strokePath(A.u.pts, p);
+        ctx.globalAlpha = 1;
+      }
+      break;
+    }
+    case 'tornado': {                            // a big whirlwind lifts the caught enemies
+      const g = easeOut((t - an.cut) / 0.3) * clamp((A.dur - t) / 0.35, 0, 1);
+      if (g > 0) { const c = actFocus(A); whirl(c.x, c.y - 30, 1 + 2.2 * g, col, now); }
+      break;
+    }
+    case 'chain': {                              // a thorny chain runs through them, then thorns burst out of each
+      const p = easeOut((t - an.cut) / 0.25);
+      if (p > 0 && tgs.length > 1) chainLine(tgs, col, p);
+      tgs.forEach((e, i) => {
+        const g = easeOut((t - (an.hit[0] + i * an.step) + 0.1) / 0.14) * clamp((A.dur - t) / 0.3, 0, 1);
+        if (g > 0) spikes(e, g, col, 7);
+      });
+      break;
+    }
+  }
+  if (A.kind === 'ult' && !A.list.length && t > an.cut) outlined('沒打到', W / 2, (ARENA.t + ARENA.b) / 2, 40, '#f3ead8');
+  ctx.lineCap = 'butt'; ctx.lineJoin = 'miter';
+}
+function crescent(x, y, a, r, col) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(a);
+  ctx.beginPath(); ctx.arc(0, 0, r, -1.2, 1.2); ctx.arc(-r * 0.45, 0, r * 0.95, 1.05, -1.05, true); ctx.closePath();
+  ctx.fillStyle = col; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.stroke();
+  ctx.restore();
+}
+function rock(x, y, r, col, rot) {
+  ctx.beginPath();
+  for (let i = 0; i < 6; i++) { const a = rot + i * Math.PI / 3, k = i % 2 ? 0.8 : 1; ctx.lineTo(x + Math.cos(a) * r * k, y + Math.sin(a) * r * k); }
+  ctx.closePath(); ctx.fillStyle = col; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.45)'; ctx.stroke();
+}
+function spikes(e, g, col, n) {
+  const base = e.y + e.r * 0.95;
+  for (let i = 0; i < n; i++) {
+    const off = (i - (n - 1) / 2) / ((n - 1) / 2 || 1), x = e.x + off * e.r * 0.9, hgt = e.r * 1.5 * g * (1 - Math.abs(off) * 0.35);
+    ctx.beginPath(); ctx.moveTo(x - 11, base); ctx.lineTo(x, base - hgt); ctx.lineTo(x + 11, base); ctx.closePath();
+    ctx.fillStyle = col; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.45)'; ctx.stroke();
+  }
+}
+function vines(e, g, col, k) {
+  ctx.lineWidth = 7; ctx.strokeStyle = col;
+  for (let v = 0; v < 3; v++) {
+    ctx.beginPath();
+    for (let s = 0; s <= g + 1e-9; s += 0.04) {
+      const y = e.y + e.r - s * e.r * 2.1, x = e.x + Math.sin(s * 9 + v * 2.1 + k) * e.r * 0.95;
+      if (s === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+}
+function star(x, y, R, n, col) {
+  ctx.beginPath();
+  for (let i = 0; i < n * 2; i++) { const a = i * Math.PI / n, r = i % 2 ? R * 0.45 : R; ctx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); }
+  ctx.closePath(); ctx.fillStyle = hexA(col, 0.55); ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = col; ctx.stroke();
+}
+function actFocus(A) {
+  const es = A.kind === 'move' ? A.tg.map(q => q.e) : A.list;
+  if (!es.length) return { x: W / 2, y: (ARENA.t + ARENA.b) / 2 };
+  return { x: es.reduce((s, e) => s + e.x, 0) / es.length, y: es.reduce((s, e) => s + e.y, 0) / es.length };
+}
+function actCam() {
+  const A = G.act;
+  if (!A) return null;
+  const f = actFocus(A);
+  return { x: f.x, y: f.y, z: 1 + (A.kind === 'ult' ? 0.2 : 0.14) * easeInOut(Math.min(A.t / 0.25, (A.dur - A.t) / 0.25)) };
+}
+function enemyLift(e) {
+  const A = G.act;
+  if (!A || A.style !== 'tornado' || !A.list.includes(e)) return 0;
+  const t = A.t - A.anim.cut;
+  if (t <= 0) return 0;
+  return 70 * easeOut(t / 0.3) * clamp((A.dur - A.t) / 0.3, 0, 1) + Math.sin(A.t * 14 + e.slot) * 8;
+}
+// The move's name slides in; an ultimate first gets a full-width title card.
+function drawCutIn() {
+  const A = G.act;
+  if (!A) return;
+  const t = A.t, P = A.P;
+  if (A.kind === 'ult') {
+    const cut = A.anim.cut;
+    if (t > cut) return;
+    const a = Math.min(1, t / 0.1, (cut - t) / 0.15), slide = (1 - easeOut(t / 0.22)) * W;
+    ctx.globalAlpha = Math.max(0, a);
+    ctx.fillStyle = 'rgba(6,8,10,0.55)'; ctx.fillRect(0, 0, W, H);
+    const cy = H * 0.45, bh = Math.min(230, H * 0.32), sk = 40;
+    ctx.save(); ctx.translate(-slide, 0);
+    ctx.beginPath(); ctx.moveTo(0, cy - bh / 2 + sk); ctx.lineTo(W, cy - bh / 2 - sk); ctx.lineTo(W, cy + bh / 2 - sk); ctx.lineTo(0, cy + bh / 2 + sk); ctx.closePath();
+    const gr = ctx.createLinearGradient(0, 0, W, 0);
+    gr.addColorStop(0, shade(P.color, 0.5)); gr.addColorStop(1, P.color);
+    ctx.fillStyle = gr; ctx.fill();
+    ctx.save(); ctx.clip();
+    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,255,255,0.25)';
+    for (let i = 0; i < 14; i++) {               // speed lines
+      const y = cy - bh / 2 + ((i * 53 + t * 900) % (bh + 80)) - 40, x = (i * 137) % W;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 220, y - 10); ctx.stroke();
+    }
+    ctx.restore();
+    const gx = W * (LAND ? 0.25 : 0.2), gr2 = bh * 0.36, tx = W * (LAND ? 0.58 : 0.62);
+    circlePath(gx, cy, gr2); ctx.fillStyle = P.color; ctx.fill(); ctx.lineWidth = 6; ctx.strokeStyle = '#ffffff'; ctx.stroke();
+    text(P.glyph, gx, cy + 2, Math.round(gr2 * 1.1), '#1a1410');
+    outlined(A.U.name, tx, cy - 14, LAND ? 96 : 84, '#ffffff');
+    text(P.name + '　大招', tx, cy + 56, 28, '#1a1410');
+    ctx.restore();
+    ctx.globalAlpha = 1;
+  } else {
+    if (t > 0.75) return;
+    const a = Math.min(1, t / 0.08, (0.75 - t) / 0.15), slide = (1 - easeOut(t / 0.18)) * 460;
+    const C = L.cut, w = 380, hh = 80, x1 = C.x + slide, x0 = x1 - w, y = C.y;
+    ctx.globalAlpha = Math.max(0, a);
+    ctx.beginPath(); ctx.moveTo(x0 + 24, y - hh / 2); ctx.lineTo(x1, y - hh / 2); ctx.lineTo(x1 - 24, y + hh / 2); ctx.lineTo(x0, y + hh / 2); ctx.closePath();
+    ctx.fillStyle = 'rgba(12,18,15,0.92)'; ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = A.m.color; ctx.stroke();
+    circlePath(x0 + 58, y, 28); ctx.fillStyle = P.color; ctx.fill();
+    text(P.glyph, x0 + 58, y + 1, 28, '#1a1410');
+    text(['普攻', '一技能', '二技能'][A.tier], x0 + 100, y - 20, 24, 'rgba(243,234,216,0.75)', 'left');
+    outlined(A.m.name, x0 + 100, y + 14, 38, A.m.color, 'left');
+    ctx.globalAlpha = 1;
+  }
+}
+function drawArm(S, F, bend, cloth, skin, k) {
+  const L1 = 92 * k, L2 = 88 * k, reach = L1 + L2 - 2;
+  let fx = F.x, fy = F.y, dx = fx - S.x, dy = fy - S.y, d = Math.hypot(dx, dy) || 1;
+  if (d > reach) { fx = S.x + dx / d * reach; fy = S.y + dy / d * reach; dx = fx - S.x; dy = fy - S.y; d = reach; }
+  d = Math.max(d, 8);
+  const a = (L1 * L1 - L2 * L2 + d * d) / (2 * d), hh = Math.sqrt(Math.max(0, L1 * L1 - a * a));
+  const ex = S.x + dx / d * a - dy / d * hh * bend, ey = S.y + dy / d * a + dx / d * hh * bend;
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.beginPath(); ctx.moveTo(S.x, S.y); ctx.lineTo(ex, ey); ctx.lineTo(fx, fy);
+  ctx.lineWidth = 34 * k; ctx.strokeStyle = 'rgba(0,0,0,0.4)'; ctx.stroke();
+  ctx.lineWidth = 26 * k; ctx.strokeStyle = cloth; ctx.stroke();
+  ctx.lineCap = 'butt'; ctx.lineJoin = 'miter';
+  circlePath(fx, fy, 19 * k); ctx.fillStyle = skin; ctx.fill();
+  ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,0.45)'; ctx.stroke();
+  return { x: fx, y: fy };
+}
+function drawEars(kind, x, y, k, skin) {
+  ctx.lineWidth = Math.max(2, 5 * Math.min(1, k * 1.2)); ctx.strokeStyle = 'rgba(0,0,0,0.35)';
+  if (kind === 'round') {
+    for (const sg of [-1, 1]) { circlePath(x + sg * 54 * k, y - 56 * k, 25 * k); ctx.fillStyle = skin; ctx.fill(); ctx.stroke(); }
+  } else if (kind === 'pointy') {
+    for (const sg of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(x + sg * 28 * k, y - 59 * k); ctx.lineTo(x + sg * 62 * k, y - 112 * k); ctx.lineTo(x + sg * 72 * k, y - 31 * k);
+      ctx.closePath(); ctx.fillStyle = skin; ctx.fill(); ctx.stroke();
+    }
+  } else {                                      // a leafy crest
+    for (const [ox, rot] of [[-22, -0.5], [6, -0.1], [30, 0.35]]) {
+      ctx.beginPath(); ctx.ellipse(x + ox * k, y - 78 * k, 13 * k, 34 * k, rot, 0, Math.PI * 2);
+      ctx.fillStyle = '#6f9a52'; ctx.fill(); ctx.stroke();
+    }
+  }
+}
+function heroLunge() {
+  const A = G.act;
+  if (!A || A.kind !== 'move' || !A.anim.lunge) return null;
+  const an = A.anim, h = G.hero, e = A.target, t = A.t, back = A.dur - 0.12;
+  let p;
+  if (t < an.peak) p = easeOut(t / an.peak);
+  else if (t < an.peak + 0.12) p = 1;
+  else p = 1 - easeInOut((t - an.peak - 0.12) / Math.max(0.1, back - an.peak - 0.12));
+  const q = an.lunge * p;
+  let dy = (e.y + e.r * 0.5 - h.y) * q;
+  if (an.leap && t < an.peak) dy -= Math.sin((t / an.peak) * Math.PI) * 170;
+  return { dx: (e.x - h.x) * q, dy, s: 1 - 0.5 * q, short: clamp(q * 5, 0, 1) };
+}
+let heroShort = 0;                               // 0: the body runs off the screen; 1: a whole small body (rushing in)
+// During an attack the hero is drawn moved toward the target and smaller (further into the scene).
+function drawHero() {
+  const lg = heroLunge(), h = G.hero;
+  if (!lg) { heroShort = 0; drawHeroBody(); return; }
+  heroShort = lg.short;
+  ctx.save(); ctx.translate(h.x + lg.dx, h.y + lg.dy); ctx.scale(lg.s, lg.s); ctx.translate(-h.x, -h.y);
+  drawHeroBody();
+  ctx.restore();
+  heroShort = 0;
+}
+function drawHeroBody() {
+  const h = G.hero, P = member().P, k = HERO_R / 74;
+  if (!h.fl) return;
+  const ox = h.dodgeT > 0 ? -80 * k * Math.sin(Math.min(1, 1 - h.dodgeT / 0.4) * Math.PI) : 0;
+  const oy = h.enter > 0 ? 380 * k * Math.pow(h.enter / 0.5, 2) : 0;   // the next member rises into place
+  const x = h.x + ox, y = h.y + oy;
+  const skin = h.hurt > 0 ? '#ff8b7b' : h.flash > 0 ? '#fff6e6' : P.color;
+  const cloth = h.hurt > 0 ? '#c56f60' : shade(P.color, 0.62);
+  ctx.globalAlpha = h.dodgeT > 0 ? 0.75 : 1;
+  const SL = { x: x - 88 * k, y: y + 96 * k }, SR = { x: x + 88 * k, y: y + 96 * k };
+  const FL = drawArm(SL, { x: h.fl.x + ox, y: h.fl.y + oy }, -1, cloth, skin, k);   // arms first: seen from behind they sit behind the body
+  const FR = drawArm(SR, { x: h.fr.x + ox, y: h.fr.y + oy }, 1, cloth, skin, k);
+  // body seen from behind, running off the bottom of the screen; while rushing in it shrinks to a whole small body
+  const full = Math.max(H * 1.1, y + 200 * k), bot = full + (y + 330 * k - full) * heroShort, bw = (160 - 40 * heroShort) * k;
+  ctx.beginPath();
+  ctx.moveTo(x - 58 * k, y + 52 * k);
+  ctx.quadraticCurveTo(x - 150 * k, y + 150 * k, x - bw, bot - 50 * k * heroShort);
+  ctx.quadraticCurveTo(x, bot + 30 * k * heroShort, x + bw, bot - 50 * k * heroShort);
+  ctx.quadraticCurveTo(x + 150 * k, y + 150 * k, x + 58 * k, y + 52 * k);
+  ctx.closePath();
+  ctx.fillStyle = cloth; ctx.fill();
+  ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.stroke();
+  drawEars(P.ears, x, y, k, skin);
+  ctx.beginPath(); ctx.ellipse(x, y, HERO_R * 1.08, HERO_R, 0, 0, Math.PI * 2); // back of the head: no face
+  ctx.fillStyle = skin; ctx.fill(); ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(0,0,0,0.4)'; ctx.stroke();
+  ctx.globalAlpha = 1;
+  if (G.shield > 0) {                           // 岩甲: a stony ring round the head
+    ctx.setLineDash([18, 10]); ctx.lineWidth = 7; ctx.strokeStyle = 'rgba(217,200,160,0.75)';
+    circlePath(x, y, HERO_R + 16); ctx.stroke(); ctx.setLineDash([]);
+  }
+  if (G.ultArmed || G.state === 'ult' || (G.act && G.act.kind === 'ult')) {  // power gathering in the fists
+    const pl = 0.5 + 0.5 * Math.sin(performance.now() / 110);
+    for (const F of [FL, FR]) { circlePath(F.x, F.y, (30 + 10 * pl) * k); ctx.fillStyle = hexA(P.ult.color, 0.25 + 0.2 * pl); ctx.fill(); }
+  }
+  if (h.guard > 0) {                            // shield raised toward the enemies
+    ctx.globalAlpha = Math.min(1, h.guard * 2.5);
+    ctx.beginPath(); ctx.arc(x, y, HERO_R + 24, -Math.PI * 0.62, -Math.PI * 0.05);
+    ctx.lineWidth = 16; ctx.lineCap = 'round'; ctx.strokeStyle = '#ffb35c'; ctx.stroke(); ctx.lineCap = 'butt';
+    ctx.globalAlpha = 1;
+  }
+}
+// Where the incoming attack is: it travels from the attacker to the hero while the window runs.
+function attackPath(e) { return { sx: e.x, sy: e.y + e.r * 1.08 + 70, ex: HOME.x + 24, ey: HOME.y - HERO_R * 0.5 }; }
+function drawAttack(D) {
+  const e = D.a.e, P = attackPath(e);
+  let p, alpha = 1, size = 1;
+  if (D.phase === 'tele') { p = 0; alpha = e.tele; size = 0.6 + 0.4 * e.tele; }
+  else if (D.phase === 'window') p = Math.min(1, D.t / D.dur);
+  else {
+    const k = Math.min(1, D.t / 0.15);                         // after the answer it finishes its flight quickly
+    p = D.atkP + (1 - D.atkP) * k;
+    if (k >= 1) {
+      if (!D.fxDone) {
+        D.fxDone = true;
+        if (D.kind === 'block') burst(P.ex, P.ey - 20, '#ffb35c', 18, 340);
+        else if (D.kind === 'none') burst(P.ex, P.ey, '#ff7b6b', 22, 380);
+      }
+      if (D.kind !== 'dodge') return;                           // blocked or landed: it is gone
+      p = 1 + (D.t - 0.15) * 1.2;                                // dodged: it flies on past and fades
+      alpha = Math.max(0, 1 - (D.t - 0.15) * 3);
+    }
+  }
+  if (alpha <= 0) return;
+  const x = P.sx + (P.ex - P.sx) * p, y = P.sy + (P.ey - P.sy) * p;
+  const ang = Math.atan2(P.ey - P.sy, P.ex - P.sx);
+  ctx.globalAlpha = alpha;
+  if (D.phase === 'window') {                                    // where it is heading
+    ctx.setLineDash([8, 14]); ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,110,90,0.35)';
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(P.ex, P.ey); ctx.stroke(); ctx.setLineDash([]);
+  }
+  ctx.save();
+  ctx.translate(x, y); ctx.rotate(ang - Math.PI / 2);
+  const w = 34 * size, h = 50 * size;
+  ctx.beginPath(); ctx.ellipse(0, 0, w, h, 0, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(120,30,24,0.92)'; ctx.fill();
+  ctx.lineWidth = 4; ctx.strokeStyle = '#ff7b6b'; ctx.stroke();
+  ctx.save(); ctx.clip();                                        // hatching
+  ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,150,130,0.55)';
+  for (let i = -4; i <= 4; i++) { ctx.beginPath(); ctx.moveTo(-w + i * 14, -h); ctx.lineTo(w + i * 14, h); ctx.stroke(); }
+  ctx.restore();
+  ctx.lineWidth = 6; ctx.lineCap = 'round'; ctx.strokeStyle = '#ffd2c6';  // the X
+  ctx.beginPath(); ctx.moveTo(-w * 0.55, -h * 0.4); ctx.lineTo(w * 0.55, h * 0.4); ctx.moveTo(w * 0.55, -h * 0.4); ctx.lineTo(-w * 0.55, h * 0.4); ctx.stroke();
+  ctx.lineWidth = 5; ctx.strokeStyle = '#ff7b6b';               // arrow in front
+  ctx.beginPath(); ctx.moveTo(0, h + 8); ctx.lineTo(0, h + 70); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(-16, h + 52); ctx.lineTo(0, h + 74); ctx.lineTo(16, h + 52); ctx.stroke();
+  ctx.lineCap = 'butt';
+  ctx.restore();
+  ctx.globalAlpha = 1;
+}
+function drawDefense() {
+  const D = G.def;
+  if (G.state !== 'enemy' && !(G.state === 'over' && D)) return;
+  const live = !D || D.phase !== 'result';
+  const a = D && D.phase === 'window' ? 1 : 0.6;
+  // dim the scene so the line, the ball and the circles read clearly; the attacker is redrawn bright
+  ctx.fillStyle = 'rgba(8,12,10,' + (D && D.phase === 'window' ? 0.5 : 0.3) + ')';
+  ctx.fillRect(0, 0, W, H);
+  if (live) {
+    ctx.fillStyle = 'rgba(80,160,255,' + 0.06 * a + ')'; ctx.fillRect(DEF.l, DEF.t, MID_X - DEF.l, DEF.b - DEF.t);
+    ctx.fillStyle = 'rgba(255,160,70,' + 0.06 * a + ')'; ctx.fillRect(MID_X, DEF.t, DEF.r - MID_X, DEF.b - DEF.t);
+    const lx = LAND ? PANEL.x + PANEL.w + 24 : DEF.l + 14;      // landscape: start right of the status bars
+    if (tut.on) {                                // teaching labels: only until the tutorial is done
+      text('← 閃避', lx, DEF.t - 30, 30, 'rgba(120,190,255,' + 0.95 * a + ')', 'left');
+      text('格擋 →', DEF.r - 14, DEF.t - 30, 30, 'rgba(255,180,100,' + 0.95 * a + ')', 'right');
+      text('不受傷，下一招 +30%', lx, DEF.t + 4, 24, 'rgba(243,234,216,' + 0.7 * a + ')', 'left', 400);
+      text('受一半傷害', DEF.r - 14, DEF.t + 4, 24, 'rgba(243,234,216,' + 0.7 * a + ')', 'right', 400);
+    }
+  }
+  ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(243,234,216,' + (live ? 0.55 : 0.2) + ')';  // the centre line
+  ctx.beginPath(); ctx.moveTo(MID_X, DEF.t - 6); ctx.lineTo(MID_X, DEF.b); ctx.stroke();
+  if (!D) return;
+  drawEnemy(D.a.e);
+  drawAttack(D);                                 // under the circles, so a circle is never covered by the incoming hit
+  if (D.phase !== 'tele') {
+    ctx.save(); rr(ARENA.l, ARENA.t, ARENA.r - ARENA.l, ARENA.b - ARENA.t, 18); ctx.clip();
+    const left = D.phase === 'window' ? Math.max(0, 1 - D.t / D.dur) : 0;
+    for (const c of D.circles) {
+      const isDodge = c.kind === 'dodge';
+      const rgb = isDodge ? '80,170,255' : '255,165,70';
+      let alpha = 1;
+      if (D.phase === 'result') alpha = c === D.hit ? Math.max(0, 1 - D.t / 0.5) : Math.max(0, 0.4 - D.t);
+      if (alpha <= 0) continue;
+      ctx.globalAlpha = alpha;
+      const glow = 0.5 + 0.5 * Math.sin(performance.now() / 120);
+      circlePath(c.x, c.y, c.r + 10 + 6 * glow); ctx.fillStyle = 'rgba(' + rgb + ',' + (0.1 + 0.1 * glow) + ')'; ctx.fill();
+      if (D.phase === 'window') {                                // glow rays close in as time runs out
+        const r0 = c.r + 10 + RAY_START * left, spin = performance.now() / 900;
+        ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.strokeStyle = 'rgba(' + rgb + ',0.85)';
+        for (let i = 0; i < 8; i++) {
+          const an = spin + i * Math.PI / 4;
+          ctx.beginPath(); ctx.moveTo(c.x + Math.cos(an) * r0, c.y + Math.sin(an) * r0);
+          ctx.lineTo(c.x + Math.cos(an) * (r0 + 22), c.y + Math.sin(an) * (r0 + 22)); ctx.stroke();
+        }
+        ctx.lineCap = 'butt';
+      }
+      const grow = D.phase === 'result' && c === D.hit ? 1 + D.t * 1.2 : 1;
+      circlePath(c.x, c.y, c.r * grow);
+      ctx.fillStyle = 'rgba(' + rgb + ',0.3)'; ctx.fill();
+      ctx.lineWidth = 5; ctx.strokeStyle = 'rgb(' + rgb + ')'; ctx.stroke();
+      text(isDodge ? '閃' : '擋', c.x, c.y + 1, Math.round(c.r * 0.8), '#f3ead8');
+      ctx.globalAlpha = 1;
+    }
+    ctx.restore();
+  }
+}
+function drawCursor() {
+  if (G.state !== 'enemy' && !(G.state === 'over' && G.def)) return;
+  const c = G.cursor, held = ptr && ptr.mode === 'def';
+  const fade = G.def && G.def.phase === 'result' ? Math.max(0.3, 1 - G.def.t * 2) : 1;
+  ctx.globalAlpha = fade;
+  circlePath(c.x, c.y + 6, CURSOR_R); ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fill();
+  circlePath(c.x, c.y, CURSOR_R + (held ? 12 : 8)); ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(243,234,216,' + (held ? 0.8 : 0.45) + ')'; ctx.stroke();
+  const g = ctx.createRadialGradient(c.x - 9, c.y - 10, 4, c.x, c.y, CURSOR_R);
+  g.addColorStop(0, '#ffffff'); g.addColorStop(1, '#d9ccb0');
+  circlePath(c.x, c.y, CURSOR_R); ctx.fillStyle = g; ctx.fill();
+  ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,0.5)'; ctx.stroke();
+  ctx.globalAlpha = 1;
+}
+function drawFx() {
+  for (const r of G.rings) {
+    ctx.globalAlpha = Math.max(0, r.life / 0.35);
+    circlePath(r.x, r.y, r.r); ctx.lineWidth = 8; ctx.strokeStyle = r.color; ctx.stroke();
+  }
+  for (const p of G.parts) {
+    ctx.globalAlpha = Math.max(0, p.life / p.max);
+    circlePath(p.x, p.y, p.size); ctx.fillStyle = p.color; ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  for (const t of G.texts) {
+    ctx.globalAlpha = Math.min(1, t.life * 2.5);
+    outlined(t.text, t.x, t.y, t.size, t.color);
+  }
+  ctx.globalAlpha = 1;
+}
+function drawHud() {
+  const BT = G.battle;
+  if (BT) text('戰鬥 ' + BT.no + '／' + GROUPS.length + (BT.waves.length > 1 ? '　第 ' + (G.wave + 1) + '／' + BT.waves.length + ' 波' : '') +
+    '　第 ' + G.round + ' 回合', 36, 44, 26, 'rgba(243,234,216,0.8)', 'left');
+  const mb = member(), P = mb.P, D = G.def;
+  let hint = '', color = 'rgba(243,234,216,0.85)';
+  if (G.state === 'aim') {
+    if (G.ultArmed) { hint = P.ult.name + '：' + P.ult.desc; color = P.ult.color; }
+    else if (ptr && ptr.mode === 'held') hint = '放開手指，再按一次出招';
+    else if (ptr && ptr.mode === 'aim') {
+      const d = Math.min(Math.hypot(ptr.x - ptr.sx, ptr.y - ptr.sy), PULL_MAX), m = moveFor(d);
+      if (m) { hint = m.name + '：' + m.desc; color = m.color; } else hint = teach('點敵人是普攻；往後拉，反方向對準誰就打誰');
+    } else hint = mb.name + (tut.on ? ' 上場：點敵人普攻，往後拉放技能' : ' 的回合');
+  } else if (G.state === 'act' && G.act) {
+    const M = G.act.kind === 'move' ? G.act.m : G.act.U;
+    hint = M.desc ? M.name + '：' + M.desc : M.name + '（普攻）'; color = M.color;
+  } else if (G.state === 'ult') { hint = P.ult.name + '：' + P.ult.desc; color = P.ult.color; }
+  else if (G.pendingUlt != null && canQueueUlt()) { const q = G.party[G.pendingUlt]; hint = q.name + '的「' + q.P.ult.name + '」會在下一下攻擊前插入'; color = '#8fe3d0'; }
+  else if (G.state === 'enemy' && D) {
+    if (D.phase === 'tele') hint = '小心！' + D.a.e.T.move + '要來了';
+    else if (D.phase === 'window') hint = teach('攻擊打到前，把球拖進「閃」或「擋」！');
+    else hint = teach(D.kind === 'dodge' ? '閃開了，下一招更痛' : D.kind === 'block' ? '擋下了，只受一半傷害' : D.moved ? '沒進圈，吃下全部傷害' : '沒動，吃下全部傷害');
+  } else if (G.state === 'enemy') hint = '敵人準備出手';
+  text(hint, L.hintX, L.hintY, 27, color);
+  // this member's moves, bottom right
+  const ready = mb.en >= ENERGY_MAX && !mb.dead;
+  const tap = '點一下 ' + P.basic.name, pulls = '短拉 ' + P.s1.name + '　長拉 ' + P.s2.name;
+  const ult = '大招 ' + P.ult.name + '　' + (ready ? '可以用了' : '能量 ' + mb.en + '%');
+  const ctr = G.counter ? '　下一招 +' + Math.round(G.counter * COUNTER_STEP * 100) + '%' : '';
+  const soft = 'rgba(243,234,216,0.8)', gold = '#ffd36b', orange = '#ffb35c';
+  const lines = LAND
+    ? [[tap + '　' + pulls, soft], [ult + ctr, ready ? gold : G.counter ? orange : soft]]
+    : [[pulls, soft], [tap + ctr, G.counter ? orange : soft], [ult, ready ? gold : soft]];
+  if (!G.act) lines.forEach(([s, c], i) => text(s, L.kitX, L.kitY[i], 24, c, 'right'));  // the move's name plate uses this corner
+}
+function drawBanner() {
+  const B = G.banner, D = G.def;
+  if (B && !(ptr && ptr.mode === 'aim') && !(D && D.phase === 'window') && G.state !== 'ult' && G.state !== 'intro' && !G.act) {
+    const side = !LAND && G.battle, x0 = side ? PANEL.x + PANEL.w + 16 : 60, x1 = side ? W - 16 : W - 60;  // portrait fight: beside the status bars
+    const al = Math.min(1, B.t * 5, (B.dur - B.t) * 4), bw = Math.min(600, x1 - x0), cx = (x0 + x1) / 2;
+    ctx.globalAlpha = Math.max(0, al);
+    rr(cx - bw / 2, L.bannerY - 65, bw, 130, 20); ctx.fillStyle = 'rgba(12,18,15,0.82)'; ctx.fill();
+    outlined(B.text, cx, L.bannerY - 17, 50, '#ffd36b');
+    if (B.sub) text(B.sub, cx, L.bannerY + 35, 27, '#f3ead8', 'center', 400);
+    ctx.globalAlpha = 1;
+  }
+}
+
+// ---- drawing the main screen -------------------------------------------------------------------
+function camPos() {
+  const w = G.world;
+  return { x: clamp(w.px - W / 2, 0, WORLD.w - W), y: clamp(w.py - H / 2, 0, WORLD.h - H) };
+}
+function drawWorld() {
+  const w = G.world, c = camPos(), now = performance.now();
+  const inView = (x, y, m) => x > c.x - m && x < c.x + W + m && y > c.y - m && y < c.y + H + m;
+  ctx.save(); ctx.translate(-c.x, -c.y);
+  ctx.fillStyle = '#2f4d36'; ctx.fillRect(0, 0, WORLD.w, WORLD.h);
+  ctx.lineWidth = 3; ctx.lineCap = 'round';
+  for (const t of w.tufts) {                     // grass
+    if (!inView(t.x, t.y, 20)) continue;
+    const s = 10 * t.s;
+    ctx.strokeStyle = t.c ? 'rgba(150,200,120,0.3)' : 'rgba(24,44,30,0.55)';
+    ctx.beginPath();
+    ctx.moveTo(t.x - s, t.y); ctx.lineTo(t.x - s * 0.3, t.y - s * 1.2);
+    ctx.moveTo(t.x, t.y); ctx.lineTo(t.x + s * 0.2, t.y - s * 1.5);
+    ctx.moveTo(t.x + s, t.y); ctx.lineTo(t.x + s * 0.5, t.y - s * 1.1);
+    ctx.stroke();
+  }
+  ctx.lineCap = 'butt';
+  ctx.lineWidth = 12; ctx.strokeStyle = '#6b5236'; ctx.strokeRect(6, 6, WORLD.w - 12, WORLD.h - 12); // fence round the map
+  for (const gr of w.groups) if (gr.alive && inView(gr.x, gr.y, 120)) drawGroup(gr, now);
+  drawWalkers();
+  for (const t of w.trees) {
+    if (!inView(t.x, t.y, t.r + 30)) continue;
+    ctx.beginPath(); ctx.ellipse(t.x + 10, t.y + t.r * 0.6, t.r, t.r * 0.45, 0, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fill();
+    circlePath(t.x, t.y, t.r); ctx.fillStyle = '#21452b'; ctx.fill();
+    circlePath(t.x - t.r * 0.25, t.y - t.r * 0.25, t.r * 0.6); ctx.fillStyle = '#2d5c38'; ctx.fill();
+  }
+  ctx.restore();
+}
+function drawGroup(gr, now) {
+  const off = [[0, -26], [-30, 14], [30, 14]];   // the back one first
+  gr.g.waves[0].forEach((k, j) => {
+    const T = TYPES[k], r = T.r * 0.42, b = Math.sin(now / 200 + j * 2) * 4;
+    const x = gr.x + off[j % 3][0], y = gr.y + off[j % 3][1] + b;
+    ctx.beginPath(); ctx.ellipse(x, y + r * 0.95, r * 0.9, r * 0.3, 0, 0, Math.PI * 2); ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fill();
+    ctx.beginPath(); ctx.ellipse(x, y, r * 0.92, r * 1.05, 0, 0, Math.PI * 2); ctx.fillStyle = T.color; ctx.fill();
+    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.4)'; ctx.stroke();
+  });
+  if (gr.chase) outlined('！', gr.x, gr.y - 74, 44, '#ff6b5b');
+}
+// The leader (the one up next) and the two followers, seen from above.
+function drawWalkers() {
+  const w = G.world, order = introMembers();
+  for (let n = order.length - 1; n >= 0; n--) {
+    let x = w.px, y = w.py;
+    if (n > 0) { const q = w.trail[Math.max(0, w.trail.length - 1 - n * 9)]; x = q.x; y = q.y; }
+    drawTop(x, y, G.party[order[n]].P, n === 0 ? 1 : 0.8, w.walk + n * 1.3);
+  }
+}
+function drawTop(x, y, P, s, walk) {
+  const b = Math.abs(Math.sin(walk)) * 5 * s;
+  ctx.beginPath(); ctx.ellipse(x, y + 26 * s, 26 * s, 10 * s, 0, 0, Math.PI * 2); ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fill();
+  circlePath(x, y - b, 26 * s); ctx.fillStyle = shade(P.color, 0.62); ctx.fill();
+  ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.4)'; ctx.stroke();
+  drawEars(P.ears, x, y - 20 * s - b, 0.28 * s, P.color);
+  circlePath(x, y - 20 * s - b, 21 * s); ctx.fillStyle = P.color; ctx.fill();
+  ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.4)'; ctx.stroke();
+}
+function drawMapHud() {
+  const w = G.world, M = L.map, T = L.tools;
+  // the small map, top left
+  circlePath(M.x, M.y, M.r + 6); ctx.fillStyle = 'rgba(12,18,15,0.85)'; ctx.fill();
+  ctx.save(); circlePath(M.x, M.y, M.r); ctx.clip();
+  const s = (M.r * 2) / Math.max(WORLD.w, WORLD.h), ox = M.x - WORLD.w * s / 2, oy = M.y - WORLD.h * s / 2;
+  ctx.fillStyle = '#2f4d36'; ctx.fillRect(ox, oy, WORLD.w * s, WORLD.h * s);
+  ctx.fillStyle = '#1b3622';
+  for (const t of w.trees) { circlePath(ox + t.x * s, oy + t.y * s, Math.max(2, t.r * s)); ctx.fill(); }
+  const c = camPos();
+  ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(243,234,216,0.5)'; ctx.strokeRect(ox + c.x * s, oy + c.y * s, W * s, H * s);
+  for (const gr of w.groups) if (gr.alive) { circlePath(ox + gr.x * s, oy + gr.y * s, 6); ctx.fillStyle = gr.chase ? '#ff6b5b' : '#e0a080'; ctx.fill(); }
+  circlePath(ox + w.px * s, oy + w.py * s, 6); ctx.fillStyle = '#ffffff'; ctx.fill();
+  ctx.restore();
+  circlePath(M.x, M.y, M.r); ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(243,234,216,0.6)'; ctx.stroke();
+  text('地圖', M.x, M.y + M.r + 24, 22, 'rgba(243,234,216,0.8)');
+  // the basic tools, right side
+  rr(T.x, T.y, T.w, T.h, 18); ctx.fillStyle = 'rgba(12,18,15,0.8)'; ctx.fill();
+  ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(243,234,216,0.3)'; ctx.stroke();
+  TOOLS.forEach((name, i) => {
+    const R = toolRect(i);
+    if (i) { ctx.beginPath(); ctx.moveTo(R.x + 12, R.y); ctx.lineTo(R.x + R.w - 12, R.y); ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(243,234,216,0.15)'; ctx.stroke(); }
+    text(name, R.x + R.w / 2, R.y + R.h / 2, 22, i === 0 && G.showParty ? '#ffd36b' : '#f3ead8');
+  });
+  // the joystick: drawn where the finger went down, or resting at the bottom
+  const on = ptr && ptr.mode === 'joy', J = on ? { x: ptr.sx, y: ptr.sy } : L.joy;
+  circlePath(J.x, J.y, JOY_R); ctx.fillStyle = 'rgba(243,234,216,' + (on ? 0.12 : 0.06) + ')'; ctx.fill();
+  ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(243,234,216,' + (on ? 0.5 : 0.3) + ')'; ctx.stroke();
+  let kx = J.x, ky = J.y;
+  if (on) { const v = joyVec(); kx += v.x * v.m * JOY_R; ky += v.y * v.m * JOY_R; }
+  circlePath(kx, ky, 40); ctx.fillStyle = 'rgba(243,234,216,' + (on ? 0.6 : 0.3) + ')'; ctx.fill();
+  if (!on) text('搖桿', J.x, J.y, 22, 'rgba(26,20,16,0.85)');
+  const left = w.groups.filter(g => g.alive).length;
+  text('按住拖動走路，怪物撲上來就開戰', L.exHint.x, L.exHint.y, 26, 'rgba(243,234,216,0.85)');
+  text('還有 ' + left + ' 群怪物', L.exHint.x, L.exHint.y + 38, 23, 'rgba(243,234,216,0.65)', 'center', 400);
+  if (G.showParty) { const keep = PANEL; PANEL = L.partyEx; drawParty(); PANEL = keep; }
+}
+function drawIntro() {
+  const I = G.intro, now = performance.now();
+  ctx.fillStyle = 'rgba(8,10,14,' + (I.phase === 'slow' ? 0.2 + 0.35 * Math.min(1, I.t / 0.8) : 0.62) + ')';
+  ctx.fillRect(0, 0, W, H);
+  const cx = W / 2, cy = H / 2, r0 = Math.min(W, H) * 0.42, r1 = Math.hypot(W, H) * 0.6;
+  ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(243,234,216,0.07)';     // slow-motion streaks
+  for (let i = 0; i < 32; i++) {
+    const a = i / 32 * Math.PI * 2 + now / 5000;
+    ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0); ctx.lineTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1); ctx.stroke();
+  }
+  if (I.phase === 'slow') {
+    const p = Math.min(1, I.t / 0.25);
+    outlined('遭遇！', W / 2, H * 0.28, 64 + 30 * (1 - p), '#ff8b6b');
+    text('怪物撲上來了……', W / 2, H * 0.28 + 66, 28, '#f3ead8');
+    return;
+  }
+  const mem = introMembers();
+  mem.forEach((i, k) => { const P = introPos(k); drawMini(P.x, P.y, P.k, G.party[i].P, P.run, now); });
+  if (I.phase === 'link' && I.pts.length > 1) {   // the stroke the finger draws
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.lineWidth = 14; ctx.strokeStyle = 'rgba(255,211,107,0.3)'; strokePath(I.pts, 1);
+    ctx.lineWidth = 5; ctx.strokeStyle = '#ffd36b'; strokePath(I.pts, 1);
+    ctx.lineCap = 'butt'; ctx.lineJoin = 'miter';
+  }
+  if (I.linked.length > 1) {                     // the chain between linked skills
+    ctx.lineWidth = 8; ctx.strokeStyle = '#ffd36b'; ctx.setLineDash([14, 10]);
+    ctx.beginPath(); I.linked.forEach((k, n) => { const b = bubblePos(k); if (n) ctx.lineTo(b.x, b.y); else ctx.moveTo(b.x, b.y); });
+    ctx.stroke(); ctx.setLineDash([]);
+  }
+  if (I.phase !== 'link' || I.t >= 0.4) mem.forEach((i, k) => drawBubble(k, G.party[i].P, now));
+  const y0 = L.introHintY;
+  if (I.phase === 'link') {
+    const held = ptr && ptr.mode === 'held';
+    outlined(held ? '先放開手指' : '一筆劃過頭上的「進場技」', W / 2, y0, 40, '#ffd36b');
+    text('連到的會發動，三個全連效果 1.5 倍', W / 2, y0 + 48, 26, '#f3ead8', 'center', 400);
+    const left = clamp(1 - (I.t - 0.5) / LINK_TIME, 0, 1);
+    bar(W / 2 - 200, y0 + 80, 400, 14, left, left > 0.3 ? '#ffd36b' : '#ff7b6b');
+  } else {
+    const n = I.linked.length;
+    outlined(n === 3 ? '全連！效果 1.5 倍' : n ? '進場技發動' : '沒有連到進場技', W / 2, y0, 44, n ? '#ffd36b' : '#f3ead8');
+    if (I.t > I.goDur - 0.55) outlined('戰鬥開始！', W / 2, y0 + 62, 50, '#ffffff');
+  }
+}
+// A member running in for the fight, seen from behind like in battle.
+function drawMini(x, y, k, P, run, now) {
+  y += run ? -Math.abs(Math.sin(now / 70)) * 12 * k : Math.sin(now / 400) * 3 * k;
+  const skin = P.color, cloth = shade(P.color, 0.62), sw = run ? Math.sin(now / 70) * 30 * k : 0;
+  ctx.beginPath(); ctx.ellipse(x, y + 232 * k, 120 * k, 26 * k, 0, 0, Math.PI * 2); ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fill();
+  ctx.lineCap = 'round'; ctx.lineWidth = 24 * k; ctx.strokeStyle = cloth;
+  ctx.beginPath();
+  ctx.moveTo(x - 58 * k, y + 80 * k); ctx.lineTo(x - 112 * k, y + 170 * k + sw);
+  ctx.moveTo(x + 58 * k, y + 80 * k); ctx.lineTo(x + 112 * k, y + 170 * k - sw);
+  ctx.stroke(); ctx.lineCap = 'butt';
+  ctx.beginPath();
+  ctx.moveTo(x - 44 * k, y + 40 * k); ctx.quadraticCurveTo(x - 100 * k, y + 120 * k, x - 96 * k, y + 226 * k);
+  ctx.lineTo(x + 96 * k, y + 226 * k); ctx.quadraticCurveTo(x + 100 * k, y + 120 * k, x + 44 * k, y + 40 * k);
+  ctx.closePath(); ctx.fillStyle = cloth; ctx.fill(); ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.stroke();
+  drawEars(P.ears, x, y, k * 0.78, skin);
+  ctx.beginPath(); ctx.ellipse(x, y, 60 * k, 56 * k, 0, 0, Math.PI * 2);
+  ctx.fillStyle = skin; ctx.fill(); ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(0,0,0,0.4)'; ctx.stroke();
+}
+function drawBubble(k, P, now) {
+  const I = G.intro, b = bubblePos(k), on = I.linked.includes(k), E = P.entry;
+  let s = 1;
+  if (I.phase === 'go' && on) {
+    const tt = I.t - (0.35 + I.linked.indexOf(k) * 0.35);
+    if (tt > 0) s = 1 + 0.25 * Math.max(0, 1 - tt / 0.3);
+  }
+  const pl = 0.5 + 0.5 * Math.sin(now / 150 + k);
+  if (!on && I.phase === 'link') {               // a soft glow saying "touch me"
+    ctx.beginPath(); ctx.ellipse(b.x, b.y, 96 + 8 * pl, 64 + 8 * pl, 0, 0, Math.PI * 2);
+    ctx.fillStyle = hexA(P.color, 0.15 + 0.15 * pl); ctx.fill();
+  }
+  ctx.beginPath(); ctx.ellipse(b.x, b.y, 88 * s, 56 * s, 0, 0, Math.PI * 2);
+  ctx.fillStyle = on ? P.color : 'rgba(18,26,22,0.92)'; ctx.fill();
+  ctx.lineWidth = on ? 6 : 4; ctx.strokeStyle = on ? '#ffd36b' : P.color; ctx.stroke();
+  text('進場技', b.x, b.y - 22 * s, 24, on ? 'rgba(26,20,16,0.8)' : 'rgba(243,234,216,0.7)');
+  text(E.name, b.x, b.y + 12 * s, 30, on ? '#1a1410' : '#f3ead8');
+  if (I.phase === 'go' && on) outlined(E.desc, b.x, b.y + 56 * s + 22, 25, '#f3ead8');
+}
+
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  if (!paused && G) update(dt);
+  render();
+  requestAnimationFrame(frame);
+}
+
+// ---- overlays -------------------------------------------------------------------------------
+function show(id) { document.getElementById(id).classList.add('show'); }
+function hide(id) { document.getElementById(id).classList.remove('show'); }
+const go = () => { paused = false; last = performance.now(); };
+document.getElementById('start').onclick = () => { hide('intro'); go(); };
+document.getElementById('startSkip').onclick = () => { endTut(); hide('intro'); go(); };
+document.getElementById('tutOk').onclick = () => { hide('tut'); if (Object.keys(TUT).every(q => tut.seen[q])) endTut(); go(); };
+document.getElementById('tutSkip').onclick = () => { hide('tut'); endTut(); go(); };
+document.getElementById('tutAgain').onclick = () => {
+  tut.on = true; tut.seen = {};
+  try { localStorage.removeItem(TUT_KEY); } catch (_) { /* fine */ }
+  hide('settings'); go();
+};
+document.getElementById('rulesClose').onclick = () => { hide('rules'); show('settings'); };
+if (!tut.on) {
+  document.getElementById('startSkip').style.display = 'none';
+  document.getElementById('tutNote').textContent = '想再看新手教學，可以到「設定」裡按「重看新手教學」。';
+}
+document.getElementById('gear').onclick = () => { if (document.getElementById('end').classList.contains('show')) return; paused = true; ptr = null; if (G) G.shake = 0; show('settings'); };
+document.getElementById('resume').onclick = () => { hide('settings'); paused = false; last = performance.now(); };
+document.getElementById('restart').onclick = () => { hide('settings'); newGame(); paused = false; last = performance.now(); };
+document.getElementById('howto').onclick = () => { hide('settings'); show('rules'); };
+document.getElementById('again').onclick = () => { hide('end'); newGame(); paused = false; last = performance.now(); };
+const winRange = document.getElementById('winRange');
+winRange.oninput = () => { settings.window = Number(winRange.value); document.getElementById('winVal').textContent = settings.window.toFixed(1); };
+for (const b of document.querySelectorAll('#sizeSeg button')) {
+  b.onclick = () => {
+    settings.size = Number(b.dataset.v);
+    for (const o of document.querySelectorAll('#sizeSeg button')) o.classList.toggle('on', o === b);
+  };
+}
+
+newGame();
+requestAnimationFrame(frame);
+// for automated play tests
+window.proto = {
+  get G() { return G; }, get paused() { return paused; }, get LAND() { return LAND; }, get L() { return L; },
+  get ZONES() { return ZONES; }, get DEF() { return DEF; }, get HOME() { return HOME; }, get CURSOR_HOME() { return CURSOR_HOME; },
+  get ARENA() { return ARENA; }, get W() { return W; }, get H() { return H; },
+  settings, toScreen, panelRow, PARTY, TYPES, CURSOR_R, PULL_MIN, PULL_MAX, SKILL_SPLIT, TAP_MAX_T, ENERGY_MAX,
+  tut, CIRCLE_R, BLOCK_TAKEN, GROUPS, WORLD, JOY_R, LINK_TIME, ANIM, toolRect, bubblePos, introMembers, camPos, areaOf, enemyToward, livingRow, heroFrame, startMove, playAct,
+  encounter(i) { startEncounter(G.world.groups[i]); },    // jump straight to a fight (tests only)
+};
+</script>
+</body>
+</html>
