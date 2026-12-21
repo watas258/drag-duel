@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>拖曳招式（原型）</title>
-<meta name="claude:search" content="回合制的小動物三人小隊戰鬥遊戲原型，手機直拿橫拿都能玩。在黃昏的現代街上用搖桿散步、聽鎮民說話，走到門口發光的舊鐘錶行，跳到遠古、港口或未來的時間線出擊。開打前一筆連起三個進場技，戰鬥照跑條輪流出手：點敵人普攻、往後拉放技能，能量滿了隨時插入大招；敵人出手時把球拖進閃或擋。">
+<meta name="claude:search" content="回合制的小動物三人小隊戰鬥遊戲原型，手機直拿橫拿都能玩。現代的黃昏街道是定點據點，點舊鐘錶行翻開「時光相簿」：每張照片是一段劇情加一場專屬戰鬥，有自己的場地規則，章末是頭目戰；打贏照片就顯影，還能拿到一片校時局檔案。開打前一筆連起三個進場技，戰鬥照跑條輪流出手：點敵人普攻、往後拉放技能，能量滿了隨時插入大招；敵人出手時把球拖進閃或擋。">
 <style>
 html, body { margin: 0; height: 100%; background: #101612; overflow: hidden; touch-action: none;
   -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; overscroll-behavior: none; }
@@ -82,6 +82,95 @@ button { -webkit-tap-highlight-color: transparent; }
 .tl .bl { font-size: 13px; line-height: 1.6; color: #b9b09c; }
 .tl .mt { margin-top: 4px; font-size: 12px; letter-spacing: .12em; color: #8f8775; }
 .tl:active { background: linear-gradient(90deg, rgba(232,200,130,0.26), rgba(232,200,130,0.03)); }
+.card { touch-action: pan-y; }
+/* the time album: a page per chapter, a photo per node */
+#album { padding: 12px; }
+.albumWrap { position: relative; display: flex; flex-direction: column; gap: 10px; width: min(580px, 100%, 132vh); max-height: 100%;
+  animation: rise .32s cubic-bezier(.2,.8,.2,1); }
+.albumHead { display: flex; align-items: flex-end; gap: 12px; }
+.albumHead h1 { margin: 0; font-size: 26px; font-weight: 900; letter-spacing: .16em; color: #fff6e2; line-height: 1.2; }
+.albumHead .count { margin-left: auto; padding-bottom: 4px; font-size: 13px; font-weight: 700; letter-spacing: .2em; color: #bfa673; }
+.mini { min-height: 38px; padding: 0 16px; border: 1px solid rgba(243,234,216,0.22); cursor: pointer; font-family: inherit; font-size: 14px;
+  font-weight: 700; letter-spacing: .16em; color: #e3dac6; background: rgba(243,234,216,0.06); }
+.mini:active { background: rgba(232,200,130,0.2); }
+.book { perspective: 1600px; }
+.page { position: relative; box-sizing: border-box; padding: 18px 18px 22px 28px; transform-origin: left center;
+  background: linear-gradient(90deg, rgba(0,0,0,0.4), rgba(0,0,0,0) 26px), linear-gradient(180deg, #2c261d, #1c1813);
+  border: 1px solid rgba(232,200,130,0.2); border-radius: 3px 12px 12px 3px; box-shadow: 0 18px 40px rgba(0,0,0,0.55); }
+.page.outL { animation: outL .2s ease-in forwards; }
+.page.inL { animation: inL .32s cubic-bezier(.2,.8,.2,1); }
+.page.outR { transform-origin: right center; animation: outR .2s ease-in forwards; }
+.page.inR { transform-origin: right center; animation: inR .32s cubic-bezier(.2,.8,.2,1); }
+@keyframes outL { to { transform: rotateY(-70deg); opacity: 0; } }
+@keyframes inL { from { transform: rotateY(55deg); opacity: 0; } }
+@keyframes outR { to { transform: rotateY(70deg); opacity: 0; } }
+@keyframes inR { from { transform: rotateY(-55deg); opacity: 0; } }
+.chap { margin: 0; font-size: 12px; font-weight: 700; letter-spacing: .36em; color: var(--c); }
+.chapName { margin: 2px 0 0; font-size: 22px; font-weight: 900; letter-spacing: .16em; color: #fff6e2; }
+.chapEra { margin: 0; font-size: 13px; letter-spacing: .14em; color: #9d957f; }
+.photos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 12px; margin-top: 16px; }
+.photos.solo { grid-template-columns: minmax(0, 46%); justify-content: center; }
+.photo { position: relative; display: block; padding: 7px 7px 28px; border: 0; cursor: pointer; font-family: inherit; text-align: left;
+  background: #efe6d2; transform: rotate(var(--rot)); box-shadow: 0 7px 16px rgba(0,0,0,0.5); transition: transform .18s; }
+.photo:active { transform: rotate(var(--rot)) scale(0.96); }
+.photo .pic { display: block; aspect-ratio: 4 / 3; background: #15130f center / cover no-repeat; transition: filter 2s ease; }
+.photo .cap { position: absolute; left: 8px; right: 6px; bottom: 6px; font-size: 12px; font-weight: 700; line-height: 1.2; color: #3a2f22;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.photo .cap i { font-style: normal; color: #8a7a62; margin-right: 5px; }
+.photo.next .pic { filter: sepia(1) saturate(0.5) blur(2.5px) brightness(0.62) contrast(0.85); }
+.photo.next::after { content: '待顯影'; position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); padding: 3px 9px;
+  font-size: 12px; font-weight: 900; letter-spacing: .22em; color: #fff6e2; background: rgba(20,16,12,0.66); animation: blink 1.4s ease-in-out infinite; }
+@keyframes blink { 50% { opacity: .4; } }
+.photo.locked { cursor: default; background: #a89f8c; }
+.photo.locked .pic { filter: sepia(1) saturate(0.5) blur(2.5px) brightness(0.06) contrast(0.85); }
+.photo .q { position: absolute; left: 7px; right: 7px; top: 7px; aspect-ratio: 4 / 3; display: none; align-items: center; justify-content: center;
+  font-size: 26px; font-weight: 900; color: rgba(243,234,216,0.35); }
+.photo.locked .q { display: flex; }
+.photo .stamp { position: absolute; right: -8px; top: -9px; display: none; padding: 2px 8px; font-size: 11px; font-weight: 900; letter-spacing: .16em;
+  color: #fff6e2; background: #b8443a; transform: rotate(9deg); box-shadow: 0 2px 6px rgba(0,0,0,0.45); }
+.photo.done .stamp { display: block; }
+.photo.dev .stamp { animation: stamp .4s cubic-bezier(.2,1.6,.4,1) 1.6s both; }
+@keyframes stamp { from { transform: rotate(9deg) scale(2.4); opacity: 0; } }
+.photo.boss::before { content: '頭目'; position: absolute; left: -6px; top: -8px; z-index: 1; padding: 2px 7px; font-size: 11px; font-weight: 900;
+  letter-spacing: .14em; color: #1a1408; background: #e8c882; transform: rotate(-8deg); }
+.albumNav { display: flex; align-items: center; gap: 12px; }
+.albumNav .mini { min-width: 56px; font-size: 20px; letter-spacing: 0; }
+.albumNav .mini:disabled { opacity: .3; cursor: default; }
+.dots { flex: 1; display: flex; justify-content: center; gap: 12px; }
+.dots button { width: 10px; height: 10px; padding: 0; border: 0; border-radius: 50%; cursor: pointer; background: rgba(243,234,216,0.25); }
+.dots button.on { background: #e8c882; box-shadow: 0 0 8px #e8c882; }
+.hint2 { margin: 0; font-size: 12px; text-align: center; letter-spacing: .12em; color: #8f8775; }
+@media (max-aspect-ratio: 4/5) {
+  .photos:not(.solo) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .photos:not(.solo) .photo:nth-child(3) { grid-column: 1 / span 2; justify-self: center; width: calc(50% - 6px); }
+}
+/* a node's card */
+.nodePic { margin: -4px 0 14px; aspect-ratio: 16 / 9; max-height: 30vh; background: #15130f center / cover no-repeat; border: 6px solid #efe6d2;
+  box-shadow: 0 6px 16px rgba(0,0,0,0.5); }
+.ruleTag { position: relative; margin: 12px 0 4px; padding: 8px 12px 8px 16px; background: rgba(243,234,216,0.06); }
+.ruleTag::before { content: ''; position: absolute; left: 0; top: 8px; bottom: 8px; width: 3px; background: var(--c); }
+.ruleTag b { display: block; font-size: 14px; letter-spacing: .16em; color: var(--c); }
+.ruleTag span { font-size: 13px; color: #cdc4b0; }
+.meta { margin-top: 6px !important; font-size: 13px; letter-spacing: .1em; color: #9d957f !important; }
+@media (min-aspect-ratio: 4/3) {
+  #node .card { width: min(760px, 100%); display: grid; grid-template-columns: 42% 1fr; column-gap: 22px; align-items: start; }
+  #node .card > * { grid-column: 2; }
+  #node .nodePic { grid-column: 1; grid-row: 1 / span 6; margin: 0; max-height: none; aspect-ratio: 4 / 3; }
+}
+/* the bureau's files: one fragment for each node won */
+.frag { position: relative; margin: 8px 0; padding: 10px 14px 10px 18px; background: rgba(243,234,216,0.05); }
+.frag::before { content: ''; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; background: #e8c882; }
+.frag b { display: block; font-size: 14px; letter-spacing: .12em; color: #e8c882; }
+.frag p { margin: 2px 0 0 !important; font-size: 14px; }
+.frag.lock { opacity: .45; }
+.frag.lock::before { background: rgba(243,234,216,0.3); }
+@media (max-height: 520px) {
+  .albumHead h1 { font-size: 21px; }
+  .page { padding: 10px 14px 14px 24px; }
+  .chapName { font-size: 18px; }
+  .photos { margin-top: 10px; }
+  .hint2 { display: none; }
+}
 </style>
 </head>
 <body>
@@ -106,10 +195,11 @@ button { -webkit-tap-highlight-color: transparent; }
 <div id="rules" class="overlay ui"><div class="card">
   <p class="eyebrow">遊戲指南</p>
   <h1>玩法說明</h1>
-  <h2>現代：逛街，不打架</h2>
-  <p>在畫面上按住拖動就是搖桿。現代的街上不會有怪物，鎮上的人走近了會跟你說話。左上是小地圖，右邊是工具列（原型只做了「隊伍」）。</p>
-  <h2>跳線：從舊鐘錶行出擊</h2>
-  <p>轉角那間門口發光的<b>舊鐘錶行</b>是入口。走到門口點「跳線」，選一條時間線：遠古的亮石谷、港口的逆風碼頭、未來的棘之城，每條的怪物不一樣。一次出擊連打三波，打完或全隊倒下都會回到現代，回來時全隊休息好了。</p>
+  <h2>現代：據點，不打架</h2>
+  <p>現代的黃昏街道是你的據點，不會有怪物。點街上的地方就能過去：<b>舊鐘錶行</b>翻開時光相簿；租屋處、雜貨店、委託板之後開放。點門口的隊友，他們會跟你說話。下面的選單也能直接出擊、看隊伍、翻檔案。</p>
+  <h2>時光相簿：一張照片，一段時間</h2>
+  <p>相簿一章一頁，每張照片是一個<b>節點</b>：一段劇情加一場專屬戰鬥。照片一張接一張打開，打贏了照片就會<b>顯影</b>，還會拿到一片<b>校時局檔案</b>，在「檔案」裡慢慢拼出這個世界的真相。</p>
+  <p>每個節點有自己的<b>場地規則</b>（逆風、地鳴、撥回……），章末那張是<b>頭目戰</b>。打完或全隊倒下都會回到現代，回來時全隊休息好了；輸了可以馬上再挑戰。</p>
   <h2>進場技：一筆連起來</h2>
   <p>跳過去之後怪物會撲上來，畫面進入慢動作，三個角色會跑出來，頭上各有一個<b>進場技</b>。一筆劃過它們，連到的就會發動，那位角色也多一些能量；<b>三個全連，效果變 1.5 倍</b>。</p>
   <p>阿岩「岩甲」：全隊得到護盾。小風「先手風」：開戰時全隊在跑條上往前推一段。青棘「藤網」：敵人第一次出手只剩一半。</p>
@@ -139,19 +229,40 @@ button { -webkit-tap-highlight-color: transparent; }
   </div>
 </div></div>
 
-<div id="jump" class="overlay ui"><div class="card">
-  <p class="eyebrow">舊鐘錶行</p>
-  <h1>跳線</h1>
-  <p class="lede">選一條時間線出擊。連打三波，打完就回到現代。</p>
-  <div class="list" id="tlList"></div>
-  <div class="row"><button class="btn alt" id="jumpBack">留在現代</button></div>
+<div id="album" class="overlay ui"><div class="albumWrap">
+  <div class="albumHead">
+    <div><p class="eyebrow">舊鐘錶行</p><h1>時光相簿</h1></div>
+    <span class="count" id="albumCount"></span>
+    <button class="mini" id="albumBack">回到街上</button>
+  </div>
+  <div class="book" id="book"><div class="page" id="page"></div></div>
+  <div class="albumNav"><button class="mini" id="pgPrev" aria-label="上一頁">‹</button><div class="dots" id="pgDots"></div><button class="mini" id="pgNext" aria-label="下一頁">›</button></div>
+  <p class="hint2" id="albumHint"></p>
+</div></div>
+
+<div id="node" class="overlay ui"><div class="card">
+  <div class="nodePic" id="nodePic"></div>
+  <p class="eyebrow" id="nodeChap"></p>
+  <h1 id="nodeName"></h1>
+  <p id="nodeBlurb"></p>
+  <div class="ruleTag" id="nodeRule"></div>
+  <p class="meta" id="nodeMeta"></p>
+  <div class="row"><button class="btn" id="nodeGo">出發</button><button class="btn alt" id="nodeBack">返回</button></div>
+</div></div>
+
+<div id="files" class="overlay ui"><div class="card">
+  <p class="eyebrow">檔案</p>
+  <h1>校時局檔案</h1>
+  <p class="lede" id="filesLede"></p>
+  <div id="fragList"></div>
+  <div class="row"><button class="btn alt" id="filesBack">返回</button></div>
 </div></div>
 
 <div id="end" class="overlay ui"><div class="card">
   <p class="eyebrow" id="endEyebrow">出擊結算</p>
   <h1 id="endTitle"></h1>
   <ul class="stats" id="endStats"></ul>
-  <div class="row"><button class="btn" id="again">回到現代</button></div>
+  <div class="row"><button class="btn" id="again">回到現代</button><button class="btn alt" id="retry">再挑戰</button></div>
 </div></div>
 
 <script>
@@ -188,7 +299,7 @@ const RUN_FAST = 2.5;                            // nobody is acting: the bar ru
 const DODGE_PUSH = 0.2;                          // a dodge moves the one on stage this far ahead on the bar
 const SLOW_K = 1.7;                              // 纏藤: a tangled enemy takes this much longer to fill
 const START_AV = 0.25;                           // the party starts a fight this far along (plus a little luck)                          // after a won fight: everyone heals this much, and the fallen get back up
-const TOOLS = ['隊伍', '背包', '圖鑑'];
+const MENU = ['出擊', '隊伍', '檔案', '背包'];      // the bar along the bottom of the present-day screen
 
 // Each member: a basic attack (tap), skill 1 (short pull), skill 2 (long pull) and an ultimate with its own drag mode.
 // Nothing flies around the arena: letting go plays the move's own attack scene on the enemy you aimed at.
@@ -236,6 +347,10 @@ const TYPES = {
   claw:  { name: '快爪', hp: 40, r: 52, color: '#c9a27a', hits: [12],   tele: 0.6,  move: '撲抓', spd: 3.8 },
   bite:  { name: '連咬', hp: 52, r: 56, color: '#97b27a', hits: [7, 7], tele: 0.55, move: '連咬兩口', spd: 4.6 },
   stomp: { name: '重踏', hp: 96, r: 74, color: '#b48aa0', hits: [28],   tele: 1.0,  move: '重踏', spd: 6.2 },
+  // chapter bosses (boss: how it is drawn)
+  crag:  { name: '裂石獸', hp: 170, r: 92, color: '#9c7a5c', hits: [14, 18], tele: 1.0, move: '連踏', spd: 6.6, boss: 'crag' },
+  tide:  { name: '浪爪', hp: 130, r: 86, color: '#5f8fa8', hits: [7, 7, 7], tele: 0.55, move: '三連爪', spd: 3.9, boss: 'tide' },
+  zero:  { name: '零點', hp: 150, r: 84, color: '#3a4560', hits: [9, 9, 11], tele: 0.7, move: '校正', spd: 4.5, boss: 'zero' },
 };
 // Timelines you can jump to from the clock shop. Each run is a few waves in a row, then you come back.
 //   home: whose home it is (an index into PARTY).  sky, ground, arena, edge, mark: how the battle backdrop looks.
@@ -265,6 +380,198 @@ const FOLK_LINES = [
   '晚餐吃什麼？算了，巷口那家。',
 ];
 const FOLK_LOOK = [['#a8a29a', 'round'], ['#9aa6b0', 'pointy'], ['#b5a08a', 'round'], ['#8f9c8a', 'pointy'], ['#b09aa8', 'round'], ['#a39484', 'pointy']];
+
+// The present day as a scene: the prologue happens here.
+const MODERN = { id: 'modern', name: '黃昏的街', era: '現代', home: 0, color: '#e8c882',
+  sky: ['#0b0f18', '#252b3e'], ground: '#22252d', arena: 'rgba(40,44,56,0.38)', edge: '#5a6070', mark: '#ffd86b' };
+// Field rules: every node's fight has its own (see rule() and where it is used).
+const RULES = {
+  echo:   { name: '亮石共鳴', color: '#ffd58a', desc: '閃開時，多拿一些能量' },
+  quake:  { name: '地鳴', color: '#ffb35c', desc: '每隔一陣子地面一震，所有人在跑條上往回退一段' },
+  gale:   { name: '逆風', color: '#8fd3ff', desc: '風往我方吹：敵人的跑條跑得比較快' },
+  tail:   { name: '順風', color: '#cfeaff', desc: '風往前吹：我方的跑條跑得比較快' },
+  tangle: { name: '藤地', color: '#c8f08a', desc: '每一波的敵人一出來就被藤蔓纏住，跑條變慢' },
+  regen:  { name: '瘋長', color: '#9ad07a', desc: '錯秒獸每出手一次，就回復一些生命' },
+  rewind: { name: '撥回', color: '#b9c4ff', desc: '被打中時，場上的隊員在跑條上被往回撥；出手時被打中，倒數少一秒' },
+};
+const RULE_K = 1.25, ECHO_EN = 15, QUAKE_T = 9, QUAKE_PUSH = 0.15, REGEN_HP = 6, REWIND_PUSH = 0.2;
+// Who speaks in the story scenes ('' in a line is the narrator).
+const CAST = {
+  shi: { name: '阿拾', color: '#b9a68c', ears: 'round', helmet: true },
+  rock: PARTY[0], wind: PARTY[1], thorn: PARTY[2],
+  zero: { name: '零點', color: '#5d6a8e', ears: 'pointy', clock: true },
+};
+// What the three say when you tap them on the street.
+const HUB_TALK = {
+  rock: ['……神石，在你口袋裡。', '這裡的石頭，不會發光。', '餓了。'],
+  wind: ['這條街，我三秒就跑完。', '下一單換我送，保證比你快。', '現代的風，聞起來像炸雞。'],
+  thorn: ['路邊的草，長得好拘謹。', '你的時間，又走快了一點點。', '相簿裡的照片，會自己變色喔。'],
+};
+// Ripples: what changes in the present once a chapter is done (the townsfolk notice too).
+const RIPPLES = [
+  { node: 'c1-3', id: 'stone', line: '明天亮石節，全城放假！' },
+  { node: 'c2-3', id: 'harbor', line: '新港口那邊的魚，好新鮮。' },
+  { node: 'c3-3', id: 'thorn', line: '我家陽台的藤，昨天又長了一截。' },
+];
+// The time album: a page per chapter, a photo per node. A node is a story and a fight of its own; they open one after another.
+//   pre / post: the story before and after the fight ([who, line]).  frag: the bureau's file you get for it.  boss: the boss's type.
+const CHAPTERS = [
+  { n: '序章', name: '多出來的一秒', era: '現代', color: '#e8c882', scene: MODERN, nodes: [
+    { id: 'p-1', name: '停住的一秒',
+      blurb: '颱風夜的一張怪訂單，把阿拾帶到一間三十年前就拆掉的鐘錶行。故事從那停住的一秒開始。',
+      pre: [
+        ['', '颱風夜。外送單上只寫著一行字。'],
+        ['shi', '「舊鐘錶行，收一只停在三點十七分的懷錶」……這地址不是早就拆了嗎？'],
+        ['', '可是店就在那裡。門縫透出來的光，一下青、一下金。'],
+        ['shi', '有人在嗎？我只是路過……啊不對，我是來收件的。'],
+        ['', '推開門的那一刻，整座城市停了一秒。雨停在半空，只有他還在動。'],
+        ['shi', '招牌——！'],
+        ['', '他順手接住正往路人頭上掉的招牌。懷錶裡多出來的那一秒，全灌進了他身體。'],
+        ['zero', '登記：一只走快的錶。'],
+        ['shi', '……誰？'],
+        ['', '再眨眼，雨又落了下來。櫃台上多了一本相簿，第一頁空著。'],
+      ],
+      frag: ['登記簿　第 0001 頁', '「走快的錶」一只。發現地點：舊鐘錶行。誤差：一秒。處理方式：校正。——校時員 零點'] },
+  ] },
+  { n: '第一章', name: '亮石之歌', era: '遠古', color: '#ffb35c', scene: TIMELINES[0], nodes: [
+    { id: 'c1-1', name: '摔進石器時代', waves: [['claw', 'claw'], ['claw', 'bite', 'claw']],
+      blurb: '第一次跳線，就摔進石頭會發光的山谷。這裡的錯秒獸不多，先熟悉怎麼打。',
+      pre: [
+        ['', '第一次跳線。落地的地方沒有柏油路，只有會發光的石頭。'],
+        ['shi', '好，冷靜。我什麼都不碰，看一眼就回去。'],
+        ['', '石頭底下，有東西醒了。'],
+        ['shi', '……錯秒獸？這裡也有？'],
+      ],
+      post: [
+        ['', '打散的錯秒獸化成細碎的光，掉回石頭縫裡。'],
+        ['shi', '沒事、沒事，沒人看到。我真的只是路過。'],
+        ['', '崖頂上，一個大塊頭小孩一直看著他。'],
+      ],
+      frag: ['餘秒', '世界每次對時，都會漏掉一點點秒數。正常情況下它們會慢慢化掉，沒有人撿得起來。'] },
+    { id: 'c1-2', name: '會發光的石頭', rule: 'echo', waves: [['claw', 'bite', 'claw'], ['bite', 'stomp', 'claw']],
+      blurb: '手機的手電筒在半夜亮了一下，整個部落從此把它當成神石。守石的大塊頭找上門來。',
+      pre: [
+        ['', '半夜，阿拾的手機自己亮了。手電筒的光，照在整個部落的臉上。'],
+        ['shi', '不是、這不是神蹟，這是手電筒——'],
+        ['rock', '……神石。'],
+        ['shi', '你會說話？等等，你們為什麼都跪下了？'],
+        ['rock', '神石亮了，錯秒獸就會來。我守著。'],
+      ],
+      post: [
+        ['rock', '神石在哪裡，我就在哪裡。'],
+        ['shi', '所以……你是要跟著我的意思？'],
+        ['rock', '嗯。'],
+      ],
+      frag: ['錯秒獸', '沒化掉的餘秒會結成團，在時間的破洞裡亂跑。牠們出手的節奏亂七八糟，所以每一隻的快慢都不一樣。'] },
+    { id: 'c1-3', name: '守護石', rule: 'quake', boss: 'crag', waves: [['claw', 'bite', 'claw'], ['bite', 'crag', 'claw']],
+      blurb: '把整座山當成殼的裂石獸醒了。牠每踩一下，大家的時間都會被震亂。',
+      pre: [
+        ['', '山谷開始晃。地底最大的那隻錯秒獸，把整座山當成自己的殼。'],
+        ['rock', '牠踩一下，大家的時間就亂一次。'],
+        ['shi', '亂一次是什麼意思？'],
+        ['rock', '等一下，你就知道。'],
+      ],
+      post: [
+        ['', '裂石獸倒下的地方，冒出一整片發光的石頭。'],
+        ['shi', '回去吧，趁還沒人記得我來過。'],
+        ['', '回到現代那天，日曆上多了一個國定假日：亮石節。'],
+      ],
+      frag: ['漣漪報告', '遠古線出現異常亮光。現代線同步出現一個從未登記過的國定假日。處理建議：持續觀察。'] },
+  ] },
+  { n: '第二章', name: '逆風的港口', era: '港口', color: '#8fd3ff', scene: TIMELINES[1], nodes: [
+    { id: 'c2-1', name: '躲進港口', rule: 'gale', waves: [['claw', 'claw'], ['claw', 'bite', 'claw']],
+      blurb: '為了甩掉校時局，阿拾隨手抓了一條線就跳。這座港口的風，永遠往岸上吹。',
+      pre: [
+        ['', '校時局追得太緊。阿拾隨手抓了一條線，就跳了。'],
+        ['shi', '風好大……這裡是碼頭？'],
+        ['zero', '誤差：四秒。我會找到你的。'],
+        ['shi', '他連我慢了幾秒都算得出來？'],
+      ],
+      post: [
+        ['shi', '甩掉了嗎……'],
+        ['wind', '喂，送信的！這條碼頭是我的地盤。'],
+      ],
+      frag: ['追蹤紀錄', '目標每次跳線，落點都不一樣，看起來像是亂跳。零點附註：他自己也不知道會跳去哪。'] },
+    { id: 'c2-2', name: '送信比賽', rule: 'tail', waves: [['bite', 'claw', 'bite'], ['claw', 'stomp', 'claw']],
+      blurb: '港口最快的跑腿小風，一見面就要跟阿拾比誰送得快。今天順風。',
+      pre: [
+        ['wind', '輸的人，明天幫對方送一整天的信。'],
+        ['shi', '我又沒說要比——'],
+        ['wind', '預備，跑！'],
+        ['', '順風。整條碼頭的時間，都被風推著往前跑。'],
+      ],
+      post: [
+        ['wind', '……你作弊吧？怎麼可能比我快。'],
+        ['shi', '我只是剛好比較會抄近路。'],
+        ['', '終點那頭，一艘船正被風壓得快要翻過去。'],
+      ],
+      frag: ['校時員守則　第三條', '校時員不得遲到，不得早到，不得對追蹤對象產生私人情感。（旁邊有一行被劃掉的字）'] },
+    { id: 'c2-3', name: '差點翻掉的船', rule: 'gale', boss: 'tide', waves: [['claw', 'bite', 'claw'], ['claw', 'tide', 'claw']],
+      blurb: '船底纏著一隻用浪做成的錯秒獸，爪子一下接一下。船上載著一張還沒畫完的地圖。',
+      pre: [
+        ['', '船底纏著一隻用浪做成的錯秒獸。爪子一下接一下，船越來越斜。'],
+        ['wind', '船上那張地圖還沒畫完！不能讓它沉！'],
+        ['shi', '我只是路過……算了，這次不算。'],
+      ],
+      post: [
+        ['', '船穩住了。那張沒畫完的地圖，被小心地收進船艙。'],
+        ['wind', '下次換我贏。'],
+        ['', '回到現代，城市地圖上多了一座港口。阿拾每天送餐走的那條路，變成了海。'],
+      ],
+      frag: ['沒畫完的地圖', '港口線那張地圖的最後一筆，畫的是一座現代的城市。畫地圖的人，好像見過以後的世界。'] },
+  ] },
+  { n: '第三章', name: '棘之城', era: '未來', color: '#c8f08a', scene: TIMELINES[2], nodes: [
+    { id: 'c3-1', name: '被藤蔓吞掉的城', rule: 'tangle', waves: [['bite', 'bite'], ['bite', 'claw', 'bite']],
+      blurb: '未來的城市安靜得像一座溫室，藤蔓爬滿了高樓。這裡的藤，會幫忙纏住敵人。',
+      pre: [
+        ['', '未來的城市安靜得像一座溫室。高樓的每一扇窗，都長滿了藤。'],
+        ['shi', '這裡……還有人住嗎？'],
+        ['thorn', '有啊，我。還有這些孩子。'],
+        ['', '她說的孩子，是會動的藤蔓。'],
+      ],
+      post: [
+        ['thorn', '你身上的時間，走得比別人快一點。'],
+        ['shi', '妳也看得出來？'],
+      ],
+      frag: ['園丁日誌', '今天又有一顆種子發芽了。藤蔓長得比時間還快，這座城才沒有被時間吃掉。'] },
+    { id: 'c3-2', name: '園丁的真相', rule: 'regen', waves: [['bite', 'claw', 'bite'], ['stomp', 'bite', 'claw']],
+      blurb: '照顧整座城的園丁青棘，說出了校時局的由來。只是這裡的錯秒獸，長得太快了。',
+      pre: [
+        ['thorn', '校時局不是一直都在的。很久以前，有一只「走快的錶」把時間弄得一團亂。'],
+        ['thorn', '大家只好成立一個，專門修時間的地方。'],
+        ['shi', '那個人……後來呢？'],
+        ['thorn', '沒有人知道。可是你身上的餘秒，跟傳說裡的一模一樣。'],
+      ],
+      post: [
+        ['shi', '……所以，我才是那個麻煩？'],
+        ['thorn', '也可能，你是來收拾麻煩的。'],
+      ],
+      frag: ['校時局沿革', '本局成立的原因：一只走快的錶，讓所有時間線開始互相滲透。那只錶，至今沒有找到。'] },
+    { id: 'c3-3', name: '零點', rule: 'rewind', boss: 'zero', waves: [['bite', 'claw', 'bite'], ['claw', 'zero', 'bite']],
+      blurb: '校時局的頭號追蹤者終於追上來了。他從不遲到、從不早到，還會把你的時間撥回去。',
+      pre: [
+        ['zero', '誤差：零。這次，你跑不掉了。'],
+        ['shi', '我只是路過！'],
+        ['zero', '每一只走快的錶，都這麼說。'],
+        ['thorn', '小心，他會把你的時間撥回去。'],
+      ],
+      post: [
+        ['zero', '……又差了一點。'],
+        ['', '零點收起懷錶，消失在藤蔓深處。走之前，他看了阿拾很久。'],
+        ['shi', '他剛才，是不是故意放慢了？'],
+        ['', '相簿的最後一頁，還空著。（待續）'],
+      ],
+      frag: ['零點的懷錶', '錶面停在三點十七分。跟序章那只懷錶，是同一個時間。'] },
+  ] },
+];
+const NODES = [];
+CHAPTERS.forEach((C, ci) => C.nodes.forEach((N, j) => {
+  Object.assign(N, { k: NODES.length, ci, ch: C, label: ci ? ci + '-' + (j + 1) : '序',
+    scene: Object.assign({}, C.scene, { seed: 101 + NODES.length * 37 }) });   // each photo's place looks a little different
+  NODES.push(N);
+}));
+const HUB_SPOTS = [{ x: 1384, y: 1092 }, { x: 1440, y: 1100 }, { x: 1496, y: 1092 }];   // where the three stand by the shop door
+const STORY_CPS = 34;                            // story text: characters a second
 const settings = { window: 2.5, size: 1, turn: 4 };   // fixed: the player never tunes these
 const FONT = '"Noto Sans TC","PingFang TC","Microsoft JhengHei","Heiti TC",sans-serif';
 
@@ -282,8 +589,9 @@ const LAYOUTS = {
     label: { dx: 196, dy: -150 }, look: { x: 460, y: 380 },     // skill name beside the hero; where the hero faces when idle
     cut: { x: 696, y: 1186 },                                 // a move's name plate slides in here
     tl: { x0: 50, x1: 630, y: 152 },                          // the action bar along the top
-    map: { x: 112, y: 112, r: 84 }, tools: { x: 634, y: 150, w: 70, h: 270 }, joy: { x: 360, y: 1120 },  // main screen
-    exHint: { x: 400, y: 100 }, partyEx: { x: 404, y: 172, w: 214, row: 92 },
+    hub: { z: 1.25, fx: 1450, fy: 1010, title: { x: 36, y: 60 }, menu: { x: 30, y: 1150, w: 660, h: 92 } },   // the present-day screen
+    partyEx: { x: 476, y: 812, w: 214, row: 92 },
+    story: { box: { x: 26, y: 924, w: 668, h: 262 }, bust: [{ x: 196, y: 742, k: 1.3 }, { x: 524, y: 742, k: 1.3 }], skip: { x: 548, y: 124, w: 144, h: 54 } },
     intro: [{ x: 360, y: 790, k: 0.95 }, { x: 170, y: 1000, k: 0.75 }, { x: 560, y: 950, k: 0.75 }], introHintY: 200, // the leader in the middle
   },
   landscape: {
@@ -298,8 +606,9 @@ const LAYOUTS = {
     label: { dx: 180, dy: -120 }, look: { x: 930, y: 320 },
     cut: { x: 1256, y: 672 },
     tl: { x0: 420, x1: 1150, y: 94 },
-    map: { x: 104, y: 104, r: 80 }, tools: { x: 1194, y: 110, w: 70, h: 270 }, joy: { x: 640, y: 606 },
-    exHint: { x: 640, y: 44 }, partyEx: { x: 966, y: 110, w: 214, row: 88 },
+    hub: { z: 1.15, fx: 1480, fy: 1030, title: { x: 36, y: 44 }, menu: { x: 300, y: 628, w: 680, h: 76 } },
+    partyEx: { x: 1046, y: 300, w: 214, row: 88 },
+    story: { box: { x: 150, y: 494, w: 980, h: 200 }, bust: [{ x: 330, y: 362, k: 1.0 }, { x: 950, y: 362, k: 1.0 }], skip: { x: 1112, y: 120, w: 144, h: 54 } },
     intro: [{ x: 640, y: 450, k: 0.8 }, { x: 330, y: 540, k: 0.65 }, { x: 950, y: 525, k: 0.65 }], introHintY: 56,
   },
 };
@@ -356,7 +665,7 @@ const tut = { on: true, seen: {} };
 try { tut.on = localStorage.getItem(TUT_KEY) !== '1'; } catch (_) { /* storage blocked: show it */ }
 const teach = str => (tut.on ? str : '');
 const TUT = {
-  map: ['走路', '手指按住畫面任何地方拖動，就是搖桿。\n現代的街上不會有怪物，鎮上的人走近了會跟你說話。\n轉角那間門口發光的「舊鐘錶行」是跳線的入口：走到門口點「跳線」，選一條時間線出擊。'],
+  hub: ['現代據點', '現代的街上不會有怪物。點街上的地方就能過去：\n點「舊鐘錶行」翻開時光相簿，挑一張照片跳線。每張照片是一段劇情和一場戰鬥，打贏了照片就會顯影。\n點門口的隊友，他們會跟你說話。'],
   link: ['進場技', '慢動作時，一筆劃過角色頭上的泡泡，連到的進場技就會發動。\n三個全連，效果變 1.5 倍。'],
   bar: ['跑條', '上面是跑條：我方三個角色和敵人各自往右邊的「出手線」跑，速度都不一樣。\n誰先碰到線，誰就出手。'],
   aim: ['出手時間', '輪到的角色頭上有一圈倒數，時間內要出手，錯過就回到起點。\n點敵人：普攻。\n按住往後拉再放開：技能。短拉是一技能，長拉是二技能。\n反方向對準的敵人會出現準星。'],
@@ -376,7 +685,7 @@ function tutStep(k) {
 }
 function tutCheck() {
   const st = G.state;
-  if (st === 'explore') return tutStep('map');
+  if (st === 'hub') return tutStep('hub');
   if (st === 'intro') return G.intro.phase === 'link' && tutStep('link');
   if (st === 'run' && G.battle) return tutStep('bar');
   if (st === 'aim' && G.battle && !G.ultArmed) {
@@ -387,6 +696,11 @@ function tutCheck() {
   return false;
 }
 function endTut() { tut.on = false; try { localStorage.setItem(TUT_KEY, '1'); } catch (_) { /* fine */ } }
+// The album: which nodes are won (saved on this device).
+const ALBUM_KEY = 'dragduel.album';
+let cleared = new Set();
+try { cleared = new Set(JSON.parse(localStorage.getItem(ALBUM_KEY) || '[]')); } catch (_) { /* storage blocked: start fresh */ }
+function saveAlbum() { try { localStorage.setItem(ALBUM_KEY, JSON.stringify([...cleared])); } catch (_) { /* fine */ } }
 let LAND = false, L = null, W = 720, H = 1280, ARENA, HOME, HERO_R, SLOTS, MID_X, DEF, CURSOR_HOME, ZONES, PANEL;
 function applyLayout(land) {
   const old = L;
@@ -441,11 +755,11 @@ function toScreen(x, y) {
 function freshStats() { return { dodge: 0, block: 0, hit: 0, shots: 0, ults: 0, dmg: 0, taken: 0, wins: 0, links: 0, missed: 0 }; }
 function newGame() {
   G = {
-    state: 'explore', wave: 0, round: 1, hp: 0, maxHp: 0, counter: 0, enemies: [], queue: [], act: null,
+    state: 'hub', wave: 0, round: 1, hp: 0, maxHp: 0, counter: 0, enemies: [], queue: [], act: null,
     party: PARTY.map(P => ({ P, name: P.name, hp: MEMBER_HP, maxHp: MEMBER_HP, en: 0, dead: false, av: 0, early: 0 })),
     active: 0, ultArmed: false, ult: null, fellThisTurn: false, insert: null, pendingUlt: null,
     turn: null, readyQ: [], runHold: 0, striker: null,
-    world: makeWorld(), intro: null, battle: null, run: null, jump: null, shield: 0, showParty: false, fade: 0, fadeCol: '255,255,255',
+    world: makeWorld(), intro: null, battle: null, run: null, jump: null, story: null, toast: null, shield: 0, showParty: false, fade: 0, fadeCol: '255,255,255',
     hero: { x: HOME.x, y: HOME.y, flash: 0, hurt: 0, guard: 0, dodgeT: 0, enter: 0.5, atk: 0, atkTier: 0, af: { x: 0, y: -1 }, fl: null, fr: null },
     cursor: { x: CURSOR_HOME.x, y: CURSOR_HOME.y, homing: false },
     def: null, timers: [], parts: [], texts: [], rings: [], shake: 0, hitstop: 0, banner: null,
@@ -491,8 +805,11 @@ function spawnWave(i) {
   });
   placeEnemies(G.enemies);
   G.enemies.forEach((e, j) => { e.x = e.tx; e.y = -120 - j * 70; });
+  if (rule() === 'tangle') for (const e of G.enemies) e.slow = true;   // 藤地: they come out tangled
   G.state = 'run'; G.turn = null; G.runHold = 0.8; G.pendingUlt = null;   // a member left on the line joins the queue again
-  banner('第 ' + (i + 1) + ' 波', teach('看上面的跑條：誰先碰到出手線，誰就出手'));
+  const boss = G.enemies.find(e => e.T.boss);
+  if (boss) banner('頭目出現', boss.T.name + '　' + boss.T.move);
+  else banner('第 ' + (i + 1) + ' 波', teach('看上面的跑條：誰先碰到出手線，誰就出手'));
 }
 // Enemies stand in a row; each round they shift a little so the angles change.
 function placeEnemies(list) {
@@ -513,13 +830,9 @@ cvs.addEventListener('pointerdown', e => {
   try { cvs.setPointerCapture(e.pointerId); } catch (_) { /* old browsers */ }
   const p = toLogical(e);
   ptr = { id: e.pointerId, sx: p.x, sy: p.y, x: p.x, y: p.y, cx: G.cursor.x, cy: G.cursor.y, mode: null, t0: performance.now(), tap: false };
-  if (G.state === 'explore') {
-    for (let i = 0; i < TOOLS.length; i++) if (inRect(p, toolRect(i))) { ptr.mode = 'ui'; tapTool(i); return; }
-    if (dist(p.x, p.y, L.map.x, L.map.y) <= L.map.r) { ptr.mode = 'ui'; popText('小地圖', L.map.x, L.map.y + L.map.r + 56, '#f3ead8', 24); return; }
-    const JP = jumpPrompt();
-    if (JP && inRect(p, JP)) { ptr.mode = 'ui'; openJump(); return; }
-    ptr.mode = 'joy';                            // the joystick appears where the finger went down
-  } else if (G.state === 'intro') {
+  if (G.state === 'hub') { ptr.mode = 'ui'; tapHub(p); }
+  else if (G.state === 'story') { ptr.mode = 'ui'; tapStory(p); }
+  else if (G.state === 'intro') {
     if (canLink()) { ptr.mode = 'link'; G.intro.pts = [p]; linkCheck(p, p); }
   } else if (G.state === 'aim') {
     for (let i = 0; i < G.party.length; i++) if (inRect(p, panelRow(i))) { ptr.mode = 'ui'; tapRow(i); return; }
@@ -770,23 +1083,22 @@ function waveClear() {
   }
   G.stats.wins++;
   G.state = 'over';
-  banner('時間線平定！', B.tl.name + '的怪物都打倒了');
-  later(1.7, () => endGame(true));
+  const N = G.run.node;
+  clearNode(N);
+  banner('時間線平定！', '「' + N.name + '」顯影了');
+  later(1.7, () => { if (N.post) startStory(N.post, N, () => endGame(true)); else endGame(true); });
 }
-// Back from a timeline (won or not): out through the clock shop's door, everyone rested.
-function backToHub() {
+// Back from a timeline (won or not), or from a story page: in front of the clock shop, everyone rested.
+function backToHub(quiet) {
   for (const m of G.party) { m.dead = false; m.hp = m.maxHp; }
   syncHp();
   G.active = 0;
-  Object.assign(G, { state: 'explore', enemies: [], act: null, def: null, ult: null, ultArmed: false, counter: 0, shield: 0,
-    battle: null, run: null, jump: null, intro: null, queue: [], insert: null, pendingUlt: null, turn: null, readyQ: [], striker: null,
-    timers: [], banner: null, fade: 0.9, fadeCol: '10,22,24' });
-  const w = G.world;
-  w.px = DOOR.x; w.py = DOOR.y + 30; w.face = { x: 0, y: 1 };
-  w.trail = [];
-  for (let i = 0; i < 40; i++) w.trail.push({ x: DOOR.x, y: DOOR.y + 30 - (40 - i) * 2 });   // the two behind are still in the doorway
+  Object.assign(G, { state: 'hub', enemies: [], act: null, def: null, ult: null, ultArmed: false, counter: 0, shield: 0,
+    battle: null, run: null, jump: null, intro: null, story: null, queue: [], insert: null, pendingUlt: null, turn: null, readyQ: [],
+    striker: null, timers: [], banner: null, toast: null, fade: 0.9, fadeCol: '10,22,24' });
+  G.world.talk = null;
   if (ptr) ptr.mode = 'held';
-  later(0.5, () => banner('回到現代', '全隊休息好了'));
+  if (!quiet) later(0.5, () => banner('回到現代', '全隊休息好了'));
 }
 
 // ---- ultimates: each member drags in its own way, then its big scene plays -------------------
@@ -914,18 +1226,25 @@ function resolveDef(kind, c) {
   const tx = h.x + 40, ty = h.y - HERO_R - 40;
   let taken = dmg;
   if (kind === 'dodge') {
-    taken = 0; G.stats.dodge++; h.dodgeT = 0.4; gainEnergy(ENERGY_DODGE);
+    taken = 0; G.stats.dodge++; h.dodgeT = 0.4; gainEnergy(ENERGY_DODGE + (rule() === 'echo' ? ECHO_EN : 0));
     G.counter = Math.min(COUNTER_MAX, G.counter + 1);
     const me = member();                         // a dodge also moves you ahead on the bar
     if (me.av >= 1 || (G.turn && G.turn.i === G.active)) me.early = Math.min(0.4, (me.early || 0) + DODGE_PUSH);
     else me.av = Math.min(1, me.av + DODGE_PUSH);
     popText('閃開', tx, ty, '#8fd3ff', 44);
+    if (rule() === 'echo') popText('共鳴　能量 +' + ECHO_EN, tx, ty - 52, '#ffd58a', 30);
   } else if (kind === 'block') {
     taken = Math.max(1, Math.round(dmg * BLOCK_TAKEN)); G.stats.block++; h.guard = 0.55; gainEnergy(ENERGY_BLOCK);
     popText('擋下', tx, ty, '#ffb35c', 44);
   } else {
     G.stats.hit++; h.hurt = 0.35; G.shake = Math.max(G.shake, 14);
     popText('被打中', tx, ty, '#ff7b6b', 42);
+    if (rule() === 'rewind') {                   // 撥回: the hit turns your clock back
+      const me = member();
+      if (G.turn && G.turn.i === G.active) G.turn.left = Math.max(0.8, G.turn.left - 1);
+      else if (me.av < 1) me.av = Math.max(0, me.av - REWIND_PUSH);
+      popText('時間被撥回', tx, ty - 52, '#b9c4ff', 30);
+    }
   }
   if (taken > 0 && G.shield > 0) {              // 岩甲 soaks it up first
     const ab = Math.min(G.shield, taken);
@@ -974,7 +1293,13 @@ function endEnemyTurn() {
   if (ptr && ptr.mode !== 'ui') ptr.mode = 'held';   // a finger still down from the attack never fires by accident
   const e = G.striker;
   G.striker = null;
-  if (e) { e.av = 0; e.slow = false; }
+  if (e) {
+    e.av = 0; e.slow = false;
+    if (rule() === 'regen' && !e.dead && e.hp < e.maxHp) {        // 瘋長: it grows back a little after each attack
+      const n = Math.min(REGEN_HP, e.maxHp - e.hp);
+      e.hp += n; popText('+' + n, e.x, e.y - e.r - 40, '#9ad07a', 32);
+    }
+  }
   resumeBars();
 }
 // Back to what the enemy cut into: the member's turn (its countdown carries on) or the running bar.
@@ -987,7 +1312,12 @@ function resumeBars() {
 // ---- the action bar -------------------------------------------------------------------------
 // Everyone runs toward the line at their own speed. A member who touches it gets a few seconds to act (miss it and
 // it is gone); a teammate who touches it while someone is acting waits in line; an enemy who touches it attacks at once.
-function barRate(u) { return u.T ? 1 / (u.T.spd * (u.slow ? SLOW_K : 1)) : 1 / u.P.spd; }
+function barRate(u) {
+  let k = u.T ? 1 / (u.T.spd * (u.slow ? SLOW_K : 1)) : 1 / u.P.spd;
+  const r = rule();
+  if ((r === 'gale' && u.T) || (r === 'tail' && !u.T)) k *= RULE_K;    // 逆風 / 順風
+  return k;
+}
 function updateBars(dt) {
   const st = G.state;
   if (!G.battle || (st !== 'run' && st !== 'aim') || G.ultArmed || G.ult || G.act) return;  // frozen during moves, attacks and ultimates
@@ -996,6 +1326,13 @@ function updateBars(dt) {
     if (!G.turn) return;
     G.turn.left -= dt;
     if (G.turn.left <= 0) { missTurn(); return; }
+  }
+  const BT = G.battle;
+  if (BT.rule === 'quake' && (BT.quakeT -= dt) <= 0) {          // 地鳴: everyone not on the line is pushed back
+    BT.quakeT = QUAKE_T;
+    for (const u of G.enemies.concat(G.party)) if (!u.dead && u.av < 1) u.av = Math.max(0, u.av - QUAKE_PUSH);
+    G.shake = Math.max(G.shake, 16);
+    popText('地鳴！所有人往回退', W / 2, L.tl.y + 80, '#ffb35c', 34);
   }
   const k = st === 'run' ? RUN_FAST : 1;           // nobody acting: the bar runs faster
   for (const e of G.enemies) if (!e.dead) e.av = Math.min(1, e.av + dt * k * barRate(e));
@@ -1030,18 +1367,21 @@ function missTurn() {
 function endGame(won) {
   paused = true;
   ptr = null;
-  const s = G.stats, tl = G.run ? G.run.tl : TIMELINES[0], n = tl.waves.length;
-  document.getElementById('endEyebrow').textContent = '出擊結算　' + tl.era + '・' + tl.name;
+  const s = G.stats, N = G.run.node, n = N.waves.length;
+  document.getElementById('endEyebrow').textContent = '出擊結算　' + N.label + '　' + N.name;
   document.getElementById('endTitle').textContent = won ? '勝利' : '全隊倒下';
-  const rows = [['清掉的波數', (won ? n : G.wave) + '／' + n + ' 波'], ['連到的進場技', s.links + ' 個'],
-    ['出招次數', s.shots + ' 次'], ['大招', s.ults + ' 次'], ['錯過出手', s.missed + ' 次'], ['總傷害', s.dmg + ' 點'],
-    ['閃開', s.dodge + ' 次'], ['擋下', s.block + ' 次'], ['被打中', s.hit + ' 次'], ['受到傷害', s.taken + ' 點'],
-    ['還站著', G.party.filter(m => !m.dead).map(m => m.name).join('、') || '沒有']];
+  const rows = [['照片', won ? (G.run.fresh ? '新的一張顯影了' : '已經在相簿裡') : '還沒顯影']];
+  if (won && G.run.fresh) rows.push(['校時局檔案', '「' + N.frag[0] + '」']);
+  rows.push(['清掉的波數', (won ? n : G.wave) + '／' + n + ' 波'], ['連到的進場技', s.links + ' 個'], ['大招', s.ults + ' 次'],
+    ['錯過出手', s.missed + ' 次'], ['總傷害', s.dmg + ' 點'], ['閃開／擋下／被打中', s.dodge + '／' + s.block + '／' + s.hit],
+    ['還站著', G.party.filter(m => !m.dead).map(m => m.name).join('、') || '沒有']);
   document.getElementById('endStats').innerHTML = rows.map(([a, b]) => '<li><span>' + a + '</span><b>' + b + '</b></li>').join('');
+  document.getElementById('again').textContent = won ? '收進相簿' : '回到現代';
+  document.getElementById('retry').style.display = won ? 'none' : '';
   show('end');
 }
 
-// ---- the modern-day street: walk with the joystick; nothing attacks here ------------------------
+// ---- the modern-day street: a fixed view by the clock shop; nothing attacks here ----------------
 // Roads run both ways; between them are blocks of buildings ringed by sidewalks. The clock shop on a corner is the way out.
 function makeWorld() {
   const r = seeded(7), blds = [], lamps = [], folk = [], blocks = [];
@@ -1062,9 +1402,9 @@ function makeWorld() {
     const F = B.f;
     if (F.x < DOOR.x && DOOR.x < F.x + F.w && F.y < DOOR.y && DOOR.y < F.y + F.h + WALK_W) {   // the clock shop's block
       house(F.x, F.y + F.h - 170, 196, 170, 'shop');
-      house(F.x, F.y, 196, F.h - 178);
+      house(F.x, F.y, 196, F.h - 178, 'home');
       house(F.x + 204, F.y, F.w - 204, 240);
-      house(F.x + 204, F.y + 248, F.w - 204, F.h - 248);
+      house(F.x + 204, F.y + 248, F.w - 204, F.h - 248, 'store');
       continue;
     }
     const cut = 0.4 + r() * 0.2, gap = 8;
@@ -1096,7 +1436,7 @@ function makeWorld() {
   const trail = [];                              // the two followers walk where the leader walked
   for (let i = 0; i < 40; i++) trail.push({ x: START.x, y: START.y + (40 - i) * 6 });
   return { px: START.x, py: START.y, face: { x: 0, y: -1 }, trail, blocks, blds, lamps, folk, scooter,
-    solid: blds.concat([scooter]), walk: 0, near: false };
+    solid: blds.concat([scooter]), walk: 0, near: false, board: { x: 1306, y: 1052, w: 34, h: 40 }, talk: null, talkI: [0, 0, 0] };
 }
 // Where a townsperson is on its walk round the block.
 function folkPos(f) {
@@ -1107,69 +1447,127 @@ function folkPos(f) {
   t -= R.h; if (t < R.w) return { x: R.x + R.w - t, y: R.y + R.h };
   t -= R.w; return { x: R.x, y: R.y + R.h - t };
 }
-function joyVec() {
-  const dx = ptr.x - ptr.sx, dy = ptr.y - ptr.sy, d = Math.hypot(dx, dy);
-  if (!d) return { x: 0, y: 0, m: 0 };
-  return { x: dx / d, y: dy / d, m: Math.min(1, d / JOY_R) };
-}
-// Keep a walker of radius r out of the buildings (and the parked scooter).
-function pushOut(o, kx, ky, r) {
-  for (const b of G.world.solid) {
-    const cx = clamp(o[kx], b.x, b.x + b.w), cy = clamp(o[ky], b.y, b.y + b.h);
-    const dx = o[kx] - cx, dy = o[ky] - cy, d = Math.hypot(dx, dy);
-    if (d >= r) continue;
-    if (d > 0.001) { o[kx] = cx + dx / d * r; o[ky] = cy + dy / d * r; continue; }
-    const l = o[kx] - b.x, ri = b.x + b.w - o[kx], t = o[ky] - b.y, bo = b.y + b.h - o[ky], m = Math.min(l, ri, t, bo);  // inside: out the nearest side
-    if (m === l) o[kx] = b.x - r; else if (m === ri) o[kx] = b.x + b.w + r; else if (m === t) o[ky] = b.y - r; else o[ky] = b.y + b.h + r;
+// ---- the present day: tap a place, a teammate, or the menu -------------------------------------------
+function toHubScreen(x, y) { const c = camPos(); return { x: (x - c.x) * c.z, y: (y - c.y) * c.z }; }
+function menuRect(i) { const M = L.hub.menu, w = M.w / MENU.length; return { x: M.x + i * w, y: M.y, w, h: M.h }; }
+const ripple = id => RIPPLES.some(q => q.id === id && cleared.has(q.node));
+// The places you can tap on the street, each with a tag over it (screen space).
+function hubTags() {
+  const w = G.world, c = camPos(), out = [];
+  const spots = [
+    { id: 'shop', label: '舊鐘錶行', sub: '時光相簿', gold: true, top: true, b: w.blds.find(b => b.kind === 'shop') },
+    { id: 'home', label: '租屋處', sub: '養成・之後開放', b: w.blds.find(b => b.kind === 'home') },
+    { id: 'store', label: '雜貨店', sub: '商店・之後開放', b: w.blds.find(b => b.kind === 'store') },
+    { id: 'board', label: '委託板', sub: '之後開放', top: true, b: w.board },
+  ];
+  ctx.font = '900 25px ' + FONT;
+  for (const sp of spots) {
+    if (!sp.b) continue;
+    const x0 = Math.max(0, (sp.b.x - c.x) * c.z), x1 = Math.min(W, (sp.b.x + sp.b.w - c.x) * c.z);
+    const y0 = Math.max(0, (sp.b.y - c.y) * c.z), y1 = Math.min(H, (sp.b.y + sp.b.h - c.y) * c.z);
+    if (x1 - x0 < 30 || y1 - y0 < 20) continue;
+    const tw = Math.max(ctx.measureText(sp.label).width, sp.sub.length * 18) + 40, th = 64;
+    const ax = (x0 + x1) / 2, bottom = sp.top ? y0 - 14 : (y0 + y1) / 2 + th / 2;
+    const r = { x: clamp(ax - tw / 2, 10, W - tw - 10), y: bottom - th, w: tw, h: th };
+    for (const o of out) if (r.x < o.r.x + o.r.w && r.x + r.w > o.r.x && r.y < o.r.y + o.r.h && r.y + r.h > o.r.y) r.y = o.r.y - th - 10;
+    r.y = Math.max(10, r.y);
+    out.push(Object.assign({}, sp, { r, ax, box: { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } }));
   }
+  return out;
 }
-function toolRect(i) { const T = L.tools, h = T.h / TOOLS.length; return { x: T.x, y: T.y + i * h, w: T.w, h }; }
-function tapTool(i) {
-  if (i === 0) { G.showParty = !G.showParty; return; }
-  const R = toolRect(i);
-  popText('原型還沒做', R.x - 90, R.y + R.h / 2, '#f3ead8', 24);
-}
-function updateExplore(dt) {
-  const w = G.world;
-  let mv = 0;
-  if (ptr && ptr.mode === 'joy') {
-    const v = joyVec();
-    if (v.m > 0.12) {
-      w.px += v.x * WALK_SPEED * v.m * dt; w.py += v.y * WALK_SPEED * v.m * dt;
-      w.face = { x: v.x, y: v.y }; mv = v.m;
-    }
+function toast(str) { G.toast = { s: str, t: 0 }; }
+function tapHub(p) {
+  for (let i = 0; i < MENU.length; i++) if (inRect(p, menuRect(i))) return tapMenu(i);
+  const tags = hubTags();
+  for (const t of tags) if (inRect(p, t.r)) return tapSpot(t.id);
+  const c = camPos();
+  for (let n = 0; n < HUB_SPOTS.length; n++) {
+    const q = toHubScreen(HUB_SPOTS[n].x, HUB_SPOTS[n].y - 16);
+    if (dist(p.x, p.y, q.x, q.y) < 44 * c.z) return talk(n);
   }
+  for (const t of tags) if (inRect(p, t.box)) return tapSpot(t.id);   // the building itself
+}
+function tapMenu(i) {
+  if (i === 0) return openAlbum();
+  if (i === 1) { G.showParty = !G.showParty; return; }
+  if (i === 2) return openFiles();
+  toast('背包：之後開放');
+}
+function tapSpot(id) {
+  if (id === 'shop') return openAlbum();
+  toast({ home: '租屋處：升級、突破和天賦盤，之後在這裡', store: '雜貨店：之後開放', board: '委託板：之後開放' }[id]);
+}
+function talk(n) {
+  const w = G.world, lines = HUB_TALK[PARTY[n].id];
+  w.talk = { n, s: lines[w.talkI[n]++ % lines.length], t: 3 };
+}
+function folkLine(f) {
+  const rip = RIPPLES.filter(q => cleared.has(q.node));
+  return rip.length && Math.random() < 0.5 ? rip[Math.floor(Math.random() * rip.length)].line : f.line;
+}
+function updateHub(dt) {
+  const w = G.world, c = camPos(), VW = W / c.z, VH = H / c.z, P = HUB_SPOTS[1];
   for (const f of w.folk) {
     if (f.say > 0) f.say -= dt; else { f.t += f.sp * dt; f.walk += dt * 7; }   // they stop while they talk
     f.cd = Math.max(0, f.cd - dt);
     Object.assign(f, folkPos(f));
-    const d = dist(f.x, f.y, w.px, w.py);
-    if (d < TALK_R && f.cd <= 0) { f.say = 3.2; f.cd = 12; }
-    if (d < 44 && d > 0.001) { w.px = f.x + (w.px - f.x) / d * 44; w.py = f.y + (w.py - f.y) / d * 44; }   // brush past, not through
+    const seen = f.x > c.x + 60 && f.x < c.x + VW - 60 && f.y > c.y + 120 && f.y < c.y + VH - 120;
+    if (seen && f.say <= 0 && f.cd <= 0 && (dist(f.x, f.y, P.x, P.y) < TALK_R * 1.5 || Math.random() < dt * 0.12)) {
+      f.say = 3.2; f.cd = 10 + Math.random() * 8; f.cur = folkLine(f);
+    }
   }
-  w.px = clamp(w.px, 30, WORLD.w - 30); w.py = clamp(w.py, 30, WORLD.h - 30);
-  pushOut(w, 'px', 'py', 26);
-  w.walk += dt * mv * 12;
-  const last = w.trail[w.trail.length - 1];
-  if (dist(last.x, last.y, w.px, w.py) > 6) { w.trail.push({ x: w.px, y: w.py }); if (w.trail.length > 60) w.trail.shift(); }
-  w.near = dist(w.px, w.py, DOOR.x, DOOR.y) <= DOOR_R;
+  if (w.talk) { w.talk.t -= dt; if (w.talk.t <= 0) w.talk = null; }
+  if (G.toast) { G.toast.t += dt; if (G.toast.t > 2.4) G.toast = null; }
 }
-// The 跳線 button over the clock shop's door (screen space), while you stand at the door.
-function jumpPrompt() {
-  if (!G || G.state !== 'explore' || !G.world.near) return null;
-  const c = camPos();
-  return { x: DOOR.x - c.x - 92, y: DOOR.y - c.y - 250, w: 184, h: 64 };
-}
-function openJump() { paused = true; ptr = null; show('jump'); }
-// Off to a timeline: the crack opens over the street, then the timeline's name, then its monsters leap.
-function startExpedition(i, quick) {
-  const tl = TIMELINES[i];
-  G.run = { tl, i };
+// ---- a node: the jump, its story, its fight; then back to the present --------------------------------
+function rule() { return G.battle ? G.battle.rule : null; }
+function startNode(N, o) {
+  o = o || {};
+  G.run = { node: N, tl: N.scene, won: false, fresh: false };
   G.stats = freshStats();
-  G.showParty = false;
+  G.showParty = false; G.toast = null;
   if (ptr) ptr.mode = 'held';
-  if (quick) startEncounter();
-  else { G.state = 'jump'; G.jump = { t: 0, tl }; }
+  if (!N.waves) {                                // a story-only page: read it, and it develops
+    startStory(N.pre, N, () => { const fresh = !cleared.has(N.id); clearNode(N); backToHub(true); openAlbum(fresh ? N.id : null, N.id); });
+    return;
+  }
+  if (o.quick) { startEncounter(); return; }
+  G.state = 'jump'; G.jump = { t: 0, tl: N.scene, node: N, story: !o.retry };
+}
+function afterJump() {
+  const J = G.jump, N = J.node;
+  if (J.story && N.pre) startStory(N.pre, N, startEncounter); else startEncounter();
+}
+function clearNode(N) {
+  G.run.won = true; G.run.fresh = !cleared.has(N.id);
+  cleared.add(N.id); saveAlbum();
+}
+// ---- the story scenes: a line at a time; tap to finish the line, tap again for the next ----------------
+function startStory(lines, N, done) {
+  G.state = 'story'; G.jump = null;
+  G.story = { lines, N, scene: N.scene, i: 0, ch: 0, seen: [], right: null, done };
+  noteSpeaker();
+}
+function noteSpeaker() {
+  const S = G.story, who = S.lines[S.i][0];
+  if (who && !S.seen.includes(who)) S.seen.push(who);
+  if (who && who !== 'shi') S.right = who;
+}
+function updateStory(dt) { if (G.story) G.story.ch += dt * STORY_CPS; }
+function tapStory(p) {
+  const S = G.story;
+  if (!S) return;
+  if (inRect(p, L.story.skip)) { endStory(); return; }
+  if (S.ch < S.lines[S.i][1].length) { S.ch = S.lines[S.i][1].length; return; }
+  if (++S.i >= S.lines.length) { endStory(); return; }
+  S.ch = 0; noteSpeaker();
+}
+function endStory() {
+  const S = G.story;
+  if (!S) return;
+  G.story = null;
+  G.state = 'over';                              // what comes next sets its own state (the fight, the street, the result card)
+  S.done();
 }
 
 // ---- the timeline's monsters leap: slow motion, the three run out, link their entry skills, then fight
@@ -1231,7 +1629,7 @@ function fireEntry() {
 function startBattle() {
   const I = G.intro, mem = introMembers(), mult = I.full ? FULL_LINK : 1;
   const fx = I.linked.map(k => G.party[mem[k]]);
-  const B = { tl: G.run.tl, waves: G.run.tl.waves };
+  const N = G.run.node, B = { tl: G.run.tl, node: N, waves: N.waves, rule: N.rule || null, quakeT: QUAKE_T };
   Object.assign(G, { battle: B, intro: null, shield: 0, counter: 0, round: 1, fellThisTurn: false, fade: 0.8, fadeCol: '255,255,255',
     turn: null, readyQ: [], striker: null, runHold: 0 });
   for (const m of G.party) { m.av = START_AV + rnd(0, 0.15); m.early = 0; }
@@ -1248,6 +1646,7 @@ function startBattle() {
   }
   const names = fx.map(m => m.P.entry.name).join('＋');
   banner('戰鬥開始！', names ? names + (I.full ? '　全連 1.5 倍' : '') : teach('看上面的跑條：誰先碰到出手線，誰就出手'));
+  if (B.rule) later(1.7, () => { if (G.battle === B) banner('場地　' + RULES[B.rule].name, RULES[B.rule].desc); });
 }
 
 // ---- effects --------------------------------------------------------------------------------
@@ -1323,9 +1722,10 @@ function update(dt) {
     if (tm.t <= 0) { G.timers.splice(i, 1); tm.fn(); }
   }
   if (G.banner) { G.banner.t += dt; if (G.banner.t > G.banner.dur) G.banner = null; }
-  if (G.state === 'explore' || G.state === 'intro' || G.state === 'jump') {
-    if (G.state === 'explore') updateExplore(dt);
-    else if (G.state === 'jump') { G.jump.t += dt; if (G.jump.t >= JUMP_T) startEncounter(); }
+  if (G.state === 'hub' || G.state === 'intro' || G.state === 'jump' || G.state === 'story') {
+    if (G.state === 'hub') updateHub(dt);
+    else if (G.state === 'jump') { G.jump.t += dt; if (G.jump.t >= JUMP_T) afterJump(); }
+    else if (G.state === 'story') updateStory(dt);
     else updateIntro(dt);
     G.shake = Math.max(0, G.shake - dt * 40);
     return;
@@ -1381,10 +1781,11 @@ function render() {
   const sh = paused ? 0 : G.shake;
   const sx = sh ? (Math.random() * 2 - 1) * sh : 0, sy = sh ? (Math.random() * 2 - 1) * sh : 0;
   ctx.setTransform(dpr * scale, 0, 0, dpr * scale, dpr * (offX + sx * scale), dpr * (offY + sy * scale));
-  if (G.state === 'explore' || G.state === 'intro' || G.state === 'jump') {
+  if (G.state === 'hub' || G.state === 'intro' || G.state === 'jump' || G.state === 'story') {
     ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
-    if (G.state === 'explore') { drawWorld(); drawMapHud(); }
+    if (G.state === 'hub') { drawWorld(); drawHubHud(); }
     else if (G.state === 'jump') drawJump();
+    else if (G.state === 'story') drawStory();
     else { drawBackdrop(G.run.tl); drawIntroFoes(); drawIntro(); }
     ctx.restore();
     drawFx();
@@ -1449,9 +1850,12 @@ function drawEnemy(e) {
   ctx.beginPath(); ctx.ellipse(x, y, e.r * 0.92, e.r * 1.08, 0, 0, Math.PI * 2);
   ctx.fillStyle = e.flash > 0 ? '#ffffff' : e.T.color; ctx.fill();
   ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.stroke();
-  ctx.fillStyle = '#1a1410';
-  circlePath(x - e.r * 0.36, y + e.r * 0.2, e.r * 0.1); ctx.fill();
-  circlePath(x + e.r * 0.2, y + e.r * 0.24, e.r * 0.1); ctx.fill();
+  if (e.T.boss) drawBossDeco(e, x, y);
+  if (e.T.boss !== 'zero') {
+    ctx.fillStyle = '#1a1410';
+    circlePath(x - e.r * 0.36, y + e.r * 0.2, e.r * 0.1); ctx.fill();
+    circlePath(x + e.r * 0.2, y + e.r * 0.24, e.r * 0.1); ctx.fill();
+  }
   if (e.weak) {                                 // tangled by 纏藤
     ctx.setLineDash([8, 8]); ctx.lineWidth = 5; ctx.strokeStyle = '#9ad07a';
     circlePath(x, y, e.r + 8); ctx.stroke(); ctx.setLineDash([]);
@@ -1460,6 +1864,52 @@ function drawEnemy(e) {
   bar(x - e.r, y - e.r * 1.08 - 22, e.r * 2, 12, e.hp / e.maxHp, '#ff7b6b');
   text(e.T.name + ' ' + e.hp, x, y + e.r * 1.08 + 24, 24, 'rgba(243,234,216,0.9)');
   ctx.globalAlpha = 1;
+}
+// The chapter bosses: the same body, with something of their own.
+function drawBossDeco(e, x, y) {
+  const r = e.r, T = e.T, now = performance.now();
+  if (T.boss === 'crag') {                       // 裂石獸: a crest of rock, and cracks that glow
+    ctx.fillStyle = shade(T.color, 0.72); ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 3;
+    for (let i = -2; i <= 2; i++) {
+      const a = -Math.PI / 2 + i * 0.4, bx = x + Math.cos(a) * r * 0.8, by = y + Math.sin(a) * r * 0.98;
+      ctx.beginPath(); ctx.moveTo(bx - r * 0.17, by + r * 0.1); ctx.lineTo(bx + Math.cos(a) * r * 0.36, by + Math.sin(a) * r * 0.36);
+      ctx.lineTo(bx + r * 0.17, by + r * 0.1); ctx.closePath(); ctx.fill(); ctx.stroke();
+    }
+    ctx.strokeStyle = 'rgba(255,170,90,' + (0.55 + 0.35 * Math.sin(now / 240)) + ')'; ctx.lineWidth = 5; ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(x - r * 0.55, y - r * 0.25); ctx.lineTo(x - r * 0.22, y); ctx.lineTo(x - r * 0.38, y + r * 0.5);
+    ctx.moveTo(x + r * 0.5, y - r * 0.4); ctx.lineTo(x + r * 0.28, y + r * 0.02); ctx.lineTo(x + r * 0.52, y + r * 0.48);
+    ctx.stroke(); ctx.lineCap = 'butt';
+  } else if (T.boss === 'tide') {                // 浪爪: claws on both sides, foam on top
+    ctx.fillStyle = '#e3f4ff'; ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 3;
+    for (const sg of [-1, 1]) for (let i = -1; i <= 1; i++) {
+      const bx = x + sg * r * 0.86, by = y + i * r * 0.26 + r * 0.1;
+      ctx.beginPath(); ctx.moveTo(bx, by - r * 0.09); ctx.lineTo(bx + sg * r * 0.4, by - r * 0.16 + i * r * 0.06); ctx.lineTo(bx, by + r * 0.09);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+    }
+    ctx.strokeStyle = 'rgba(227,244,255,0.75)'; ctx.lineWidth = 5; ctx.lineCap = 'round';
+    for (let i = 0; i < 3; i++) {
+      ctx.beginPath(); ctx.arc(x + (i - 1) * r * 0.42, y - r * 0.92 + Math.sin(now / 300 + i * 2) * 4, r * 0.2, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
+    }
+    ctx.lineCap = 'butt';
+  } else if (T.boss === 'zero') {                // 零點: a clock for a face, its hands at twelve
+    const cy = y - r * 0.08, R = r * 0.5;
+    circlePath(x, cy, R); ctx.fillStyle = '#f4ecd8'; ctx.fill(); ctx.lineWidth = 5; ctx.strokeStyle = '#c9a45a'; ctx.stroke();
+    ctx.strokeStyle = '#2a2420'; ctx.lineWidth = 3;
+    for (let i = 0; i < 12; i++) {
+      const a = i * Math.PI / 6;
+      ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * R * 0.78, cy + Math.sin(a) * R * 0.78); ctx.lineTo(x + Math.cos(a) * R * 0.92, cy + Math.sin(a) * R * 0.92); ctx.stroke();
+    }
+    const a = -Math.PI / 2 + Math.sin(now / 380) * 0.06;   // the hands tremble but never leave twelve
+    ctx.lineCap = 'round';
+    ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(x, cy); ctx.lineTo(x, cy - R * 0.55); ctx.stroke();
+    ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(x, cy); ctx.lineTo(x + Math.cos(a) * R * 0.78, cy + Math.sin(a) * R * 0.78); ctx.stroke();
+    ctx.lineCap = 'butt';
+    circlePath(x, cy, 5); ctx.fillStyle = '#b8443a'; ctx.fill();
+    for (const sg of [-1, 1]) {                  // narrow eyes above the clock
+      ctx.beginPath(); ctx.ellipse(x + sg * r * 0.3, y - r * 0.68, r * 0.1, r * 0.04, 0, 0, Math.PI * 2); ctx.fillStyle = '#e8ecff'; ctx.fill();
+    }
+  }
 }
 let partyDim = 1;
 function drawParty() {
@@ -2016,8 +2466,11 @@ function drawFx() {
 }
 function drawHud() {
   const BT = G.battle;
-  if (BT) text(BT.tl.name + '　第 ' + (G.wave + 1) + '／' + BT.waves.length + ' 波',
-    36, 44, 26, 'rgba(243,234,216,0.8)', 'left');
+  if (BT) {
+    text(BT.node.label + '　' + BT.node.name + '　第 ' + (G.wave + 1) + '／' + BT.waves.length + ' 波', 36, 44, 26, 'rgba(243,234,216,0.8)', 'left');
+    const R = BT.rule && RULES[BT.rule];
+    if (R) text('場地　' + R.name + (BT.rule === 'quake' ? '　' + Math.max(1, Math.ceil(BT.quakeT)) + ' 秒後震' : ''), 36, 76, 21, R.color, 'left');
+  }
   const mb = member(), P = mb.P, D = G.def;
   let hint = '', color = 'rgba(243,234,216,0.85)';
   if (G.state === 'aim') {
@@ -2098,7 +2551,7 @@ function drawTimeline() {
 }
 function drawBanner() {
   const B = G.banner, D = G.def;
-  if (B && !(ptr && ptr.mode === 'aim') && !(D && D.phase === 'window') && G.state !== 'ult' && G.state !== 'intro' && !G.act) {
+  if (B && !(ptr && ptr.mode === 'aim') && !(D && D.phase === 'window') && G.state !== 'ult' && G.state !== 'intro' && G.state !== 'story' && !G.act) {
     const side = !LAND && G.battle, x0 = side ? PANEL.x + PANEL.w + 16 : 60, x1 = side ? W - 16 : W - 60;  // portrait fight: beside the status bars
     const al = Math.min(1, B.t * 5, (B.dur - B.t) * 4), bw = Math.min(600, x1 - x0), cx = (x0 + x1) / 2;
     ctx.globalAlpha = Math.max(0, al);
@@ -2111,14 +2564,14 @@ function drawBanner() {
 
 // ---- drawing the modern-day street -----------------------------------------------------------------
 function camPos() {
-  const w = G.world;
-  return { x: clamp(w.px - W / 2, 0, WORLD.w - W), y: clamp(w.py - H / 2, 0, WORLD.h - H) };
+  const B = L.hub, z = B.z;
+  return { x: clamp(B.fx - W / z / 2, 0, WORLD.w - W / z), y: clamp(B.fy - H / z / 2, 0, WORLD.h - H / z), z };
 }
 function drawWorld() {
-  const w = G.world, c = camPos(), now = performance.now();
-  const inView = (x, y, m) => x > c.x - m && x < c.x + W + m && y > c.y - m && y < c.y + H + m;
-  const boxIn = b => b.x + b.w > c.x - 40 && b.x < c.x + W + 40 && b.y + b.h > c.y - 40 && b.y < c.y + H + 60;
-  ctx.save(); ctx.translate(-c.x, -c.y);
+  const w = G.world, c = camPos(), now = performance.now(), VW = W / c.z, VH = H / c.z;
+  const inView = (x, y, m) => x > c.x - m && x < c.x + VW + m && y > c.y - m && y < c.y + VH + m;
+  const boxIn = b => b.x + b.w > c.x - 40 && b.x < c.x + VW + 40 && b.y + b.h > c.y - 40 && b.y < c.y + VH + 60;
+  ctx.save(); ctx.scale(c.z, c.z); ctx.translate(-c.x, -c.y);
   ctx.fillStyle = '#262931'; ctx.fillRect(0, 0, WORLD.w, WORLD.h);              // asphalt
   ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(214,190,110,0.45)'; ctx.setLineDash([34, 30]);   // dashed centre lines
   ctx.beginPath();
@@ -2137,20 +2590,23 @@ function drawWorld() {
     ctx.fillStyle = '#3f424b'; ctx.fillRect(B.x, B.y, B.w, B.h);
     ctx.lineWidth = 3; ctx.strokeStyle = '#5a5e6a'; ctx.strokeRect(B.x + 1.5, B.y + 1.5, B.w - 3, B.h - 3);
   }
+  if (ripple('harbor')) drawSea(now);            // after chapter two the road past the shop is sea
   for (const b of w.blds) if (boxIn(b)) drawBuilding(b, now);
+  if (ripple('thorn')) for (const b of w.blds) if (boxIn(b)) drawVines(b);
   if (boxIn(w.scooter)) drawScooter(w.scooter);
-  const people = [], order = introMembers();
-  for (let n = order.length - 1; n >= 0; n--) {
-    let x = w.px, y = w.py;
-    if (n > 0) { const q = w.trail[Math.max(0, w.trail.length - 1 - n * 9)]; x = q.x; y = q.y; }
-    people.push({ y, draw: () => drawTop(x, y, G.party[order[n]].P, n === 0 ? 1 : 0.8, w.walk + n * 1.3) });
-  }
+  drawNoticeBoard(w.board);
+  const people = [];
+  HUB_SPOTS.forEach((q, n) => people.push({ y: q.y, draw: () => drawTop(q.x, q.y, G.party[n].P, 1, Math.sin(now / 700 + n * 2) * 0.35) }));
   for (const f of w.folk) if (inView(f.x, f.y, 60)) people.push({ y: f.y, draw: () => drawTop(f.x, f.y, f, 0.74, f.walk) });
   people.sort((a, b) => a.y - b.y).forEach(q => q.draw());
   for (const l of w.lamps) {                                                  // lamp posts, seen from above
     if (!inView(l.x, l.y, 20)) continue;
     circlePath(l.x, l.y, 8); ctx.fillStyle = '#1a1c22'; ctx.fill();
     circlePath(l.x, l.y, 4); ctx.fillStyle = '#ffe6b0'; ctx.fill();
+    if (ripple('stone')) {                       // after chapter one: glowing stones by every lamp (亮石節)
+      ctx.beginPath(); ctx.ellipse(l.x + 16, l.y + 12, 9, 6, 0, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255,213,138,' + (0.6 + 0.3 * Math.sin(now / 600 + l.x)) + ')'; ctx.fill();
+    }
   }
   ctx.globalCompositeOperation = 'lighter';                                   // the warm lamp light, and the door's glow
   for (const l of w.lamps) {
@@ -2169,7 +2625,14 @@ function drawWorld() {
   ctx.globalCompositeOperation = 'source-over';
   for (const f of w.folk) if (f.say > 0 && inView(f.x, f.y, 200)) {           // what they say, in a bubble
     ctx.globalAlpha = Math.min(1, f.say * 3, (3.2 - f.say) * 6);
-    sayBubble(f.x, f.y - 52, f.line, c);
+    sayBubble(f.x, f.y - 52, f.cur || f.line, c);
+    ctx.globalAlpha = 1;
+  }
+  const TK = w.talk;
+  if (TK) {                                      // a teammate you tapped
+    const q = HUB_SPOTS[TK.n];
+    ctx.globalAlpha = Math.max(0, Math.min(1, TK.t * 3, (3 - TK.t) * 6));
+    sayBubble(q.x, q.y - 52, TK.s, c);
     ctx.globalAlpha = 1;
   }
   ctx.restore();
@@ -2197,6 +2660,47 @@ function drawBuilding(b, now) {
     ctx.fillStyle = r() < 0.45 ? 'rgba(240,206,130,0.85)' : 'rgba(26,30,40,0.9)';
     ctx.fillRect(x, wy + 7, 16, Math.max(8, b.hgt - 16));
   }
+  if (b.kind === 'store') {                      // the grocer's striped awning
+    for (let x = b.x, i = 0; x < b.x + b.w; x += 26, i++) { ctx.fillStyle = i % 2 ? '#efe6d2' : '#c0503e'; ctx.fillRect(x, wy - 6, Math.min(26, b.x + b.w - x), 16); }
+  }
+}
+// The notice board on the corner (委託板).
+function drawNoticeBoard(B) {
+  ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(B.x + 4, B.y + B.h, B.w, 8);
+  ctx.fillStyle = '#6a4a2e'; ctx.fillRect(B.x, B.y, B.w, B.h);
+  ctx.lineWidth = 3; ctx.strokeStyle = '#3e2a18'; ctx.strokeRect(B.x, B.y, B.w, B.h);
+  ['#f3ead8', '#ffe3a0', '#cfeaff', '#f3ead8'].forEach((col, i) => { ctx.fillStyle = col; ctx.fillRect(B.x + 4 + (i % 2) * 15, B.y + 5 + Math.floor(i / 2) * 17, 12, 13); });
+}
+// Ripple: the road along the shop became sea, with a boat on it.
+function drawSea(now) {
+  const y0 = ROADS[1] - ROAD_W / 2, g = ctx.createLinearGradient(0, y0, 0, y0 + ROAD_W);
+  g.addColorStop(0, '#1d4258'); g.addColorStop(1, '#122c3c');
+  ctx.fillStyle = g; ctx.fillRect(0, y0, WORLD.w, ROAD_W);
+  ctx.strokeStyle = 'rgba(207,234,255,0.28)'; ctx.lineWidth = 3;
+  for (let i = 0; i < 7; i++) {
+    const y = y0 + 22 + i * 26, o = (now / 30 + i * 40) % 90;
+    ctx.beginPath(); for (let x = -o; x < WORLD.w; x += 90) { ctx.moveTo(x, y); ctx.quadraticCurveTo(x + 15, y - 6, x + 30, y); } ctx.stroke();
+  }
+  const bx = 1640 + Math.sin(now / 1500) * 30, by = y0 + 120;
+  ctx.beginPath(); ctx.ellipse(bx, by, 60, 20, 0, 0, Math.PI * 2); ctx.fillStyle = '#7a4a32'; ctx.fill();
+  ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.4)'; ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(bx - 6, by - 4); ctx.lineTo(bx - 6, by - 62); ctx.lineTo(bx + 34, by - 10); ctx.closePath();
+  ctx.fillStyle = '#efe6d2'; ctx.fill();
+}
+// Ripple: vines up the walls.
+function drawVines(b) {
+  const r = seeded(b.seed + 5), wy = b.y + b.h - b.hgt;
+  ctx.lineWidth = 5; ctx.lineCap = 'round';
+  for (let i = 0; i < 2; i++) {
+    const x0 = b.x + 10 + r() * (b.w - 20);
+    ctx.strokeStyle = 'rgba(140,200,110,0.75)';
+    ctx.beginPath(); ctx.moveTo(x0, b.y + b.h);
+    ctx.bezierCurveTo(x0 + 30, wy + 10, x0 - 30, wy - 40, x0 + (r() - 0.5) * 80, b.y + 20);
+    ctx.stroke();
+    ctx.fillStyle = '#7fbf62';
+    for (let q = 0; q < 4; q++) { circlePath(x0 + (r() - 0.5) * 40, wy - r() * Math.max(10, b.h - b.hgt - 20), 7); ctx.fill(); }
+  }
+  ctx.lineCap = 'butt';
 }
 // The old clock shop: a tiled roof with its name, clocks in the windows, and the glowing door.
 function drawShop(b, now) {
@@ -2244,7 +2748,7 @@ function drawScooter(sc) {
 function sayBubble(x, y, str, c) {
   ctx.font = '500 22px ' + FONT;
   const bw = ctx.measureText(str).width + 32, bh = 44;
-  const bx = clamp(x - bw / 2, c.x + 10, c.x + W - bw - 10), by = y - bh;
+  const bx = clamp(x - bw / 2, c.x + 10, c.x + W / (c.z || 1) - bw - 10), by = y - bh;
   rr(bx, by, bw, bh, 14); ctx.fillStyle = 'rgba(246,240,226,0.95)'; ctx.fill();
   ctx.beginPath(); ctx.moveTo(x - 9, by + bh - 1); ctx.lineTo(x, by + bh + 12); ctx.lineTo(x + 9, by + bh - 1); ctx.fill();
   text(str, bx + bw / 2, by + bh / 2 + 1, 22, '#2a241c', 'center', 500);
@@ -2259,67 +2763,64 @@ function drawTop(x, y, P, s, walk) {
   circlePath(x, y - 20 * s - b, 21 * s); ctx.fillStyle = P.color; ctx.fill();
   ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,0.4)'; ctx.stroke();
 }
-function drawMapHud() {
-  const w = G.world, M = L.map, T = L.tools, c = camPos(), now = performance.now();
-  // the small map, top left
-  circlePath(M.x, M.y, M.r + 6); ctx.fillStyle = 'rgba(12,18,15,0.85)'; ctx.fill();
-  ctx.save(); circlePath(M.x, M.y, M.r); ctx.clip();
-  const s = (M.r * 2) / Math.max(WORLD.w, WORLD.h), ox = M.x - WORLD.w * s / 2, oy = M.y - WORLD.h * s / 2;
-  ctx.fillStyle = '#3d404a'; ctx.fillRect(ox, oy, WORLD.w * s, WORLD.h * s);
-  ctx.fillStyle = '#1b1e25';
-  for (const B of w.blocks) ctx.fillRect(ox + B.f.x * s, oy + B.f.y * s, B.f.w * s, B.f.h * s);
-  for (const b of w.blds) if (b.kind === 'shop') { ctx.fillStyle = '#e8c882'; ctx.fillRect(ox + b.x * s, oy + b.y * s, b.w * s, b.h * s); }
-  ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(243,234,216,0.5)'; ctx.strokeRect(ox + c.x * s, oy + c.y * s, W * s, H * s);
-  circlePath(ox + w.px * s, oy + w.py * s, 5); ctx.fillStyle = '#ffffff'; ctx.fill();
-  ctx.restore();
-  circlePath(M.x, M.y, M.r); ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(243,234,216,0.6)'; ctx.stroke();
-  text('地圖', M.x, M.y + M.r + 24, 22, 'rgba(243,234,216,0.8)');
-  // the basic tools, right side
-  rr(T.x, T.y, T.w, T.h, 18); ctx.fillStyle = 'rgba(12,18,15,0.8)'; ctx.fill();
-  ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(243,234,216,0.3)'; ctx.stroke();
-  TOOLS.forEach((name, i) => {
-    const R = toolRect(i);
-    if (i) { ctx.beginPath(); ctx.moveTo(R.x + 12, R.y); ctx.lineTo(R.x + R.w - 12, R.y); ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(243,234,216,0.15)'; ctx.stroke(); }
-    text(name, R.x + R.w / 2, R.y + R.h / 2, 22, i === 0 && G.showParty ? '#ffd36b' : '#f3ead8');
+function drawHubHud() {
+  const now = performance.now(), T = L.hub.title, got = NODES.filter(N => cleared.has(N.id)).length;
+  const g = ctx.createLinearGradient(0, 0, 0, T.y + 140);            // a little dark at the top, under the title
+  g.addColorStop(0, 'rgba(8,10,20,0.55)'); g.addColorStop(1, 'rgba(8,10,20,0)');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, T.y + 140);
+  text('現代', T.x, T.y, 20, '#bfa673', 'left');
+  outlined('黃昏的街', T.x, T.y + 38, 40, '#fff6e2', 'left');
+  text('時光相簿　已顯影 ' + got + '／' + NODES.length, T.x, T.y + 82, 21, 'rgba(243,234,216,0.82)', 'left', 500);
+  for (const t of hubTags()) drawTag(t, now);
+  // the menu along the bottom
+  const M = L.hub.menu, subs = ['時光相簿', '三人小隊', got + ' 片', '之後開放'];
+  rr(M.x, M.y, M.w, M.h, 8); ctx.fillStyle = 'rgba(10,14,12,0.86)'; ctx.fill();
+  ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(232,200,130,0.28)'; ctx.stroke();
+  MENU.forEach((name, i) => {
+    const R = menuRect(i), cx = R.x + R.w / 2;
+    if (i === 0) {
+      const pl = 0.5 + 0.5 * Math.sin(now / 300);
+      ctx.save(); ctx.shadowColor = 'rgba(232,200,130,' + (0.3 + 0.35 * pl) + ')'; ctx.shadowBlur = 18;
+      ctx.beginPath(); ctx.moveTo(R.x + 18, R.y + 8); ctx.lineTo(R.x + R.w - 6, R.y + 8); ctx.lineTo(R.x + R.w - 18, R.y + R.h - 8); ctx.lineTo(R.x + 6, R.y + R.h - 8); ctx.closePath();
+      const gg = ctx.createLinearGradient(0, R.y, 0, R.y + R.h); gg.addColorStop(0, '#f6d98f'); gg.addColorStop(1, '#d6a246');
+      ctx.fillStyle = gg; ctx.fill(); ctx.restore();
+      text(name, cx, R.y + R.h / 2 - 11, 30, '#1a1408', 'center', 900);
+      text(subs[i], cx, R.y + R.h / 2 + 20, 17, 'rgba(26,20,8,0.75)', 'center', 700);
+    } else {
+      ctx.beginPath(); ctx.moveTo(R.x, R.y + 18); ctx.lineTo(R.x, R.y + R.h - 18); ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(243,234,216,0.14)'; ctx.stroke();
+      const on = i === 1 && G.showParty;
+      text(name, cx, R.y + R.h / 2 - 11, 28, on ? '#ffd36b' : '#f3ead8', 'center', 800);
+      text(subs[i], cx, R.y + R.h / 2 + 20, 17, 'rgba(243,234,216,0.55)', 'center', 500);
+    }
   });
-  // where you are; how to leave only while learning (hidden at the door, where the 跳線 button can sit up there)
-  const JP = jumpPrompt();
-  if (!JP) {
-    text('現代', L.exHint.x, L.exHint.y - 16, 20, '#bfa673');
-    outlined('黃昏的街', L.exHint.x, L.exHint.y + 18, 32, '#fff6e2');
-    const tip = teach('走到轉角門口發光的舊鐘錶行，就能跳線出擊');
-    if (tip) text(tip, L.exHint.x, L.exHint.y + 60, 22, 'rgba(243,234,216,0.75)', 'center', 400);
+  const tip = teach('點「舊鐘錶行」翻開時光相簿');
+  if (tip) text(tip, W / 2, M.y - 30, 22, 'rgba(243,234,216,0.8)', 'center', 500);
+  if (G.toast) {
+    ctx.globalAlpha = Math.max(0, Math.min(1, G.toast.t * 6, (2.4 - G.toast.t) * 3));
+    ctx.font = '700 24px ' + FONT;
+    const tw = ctx.measureText(G.toast.s).width + 44, y = M.y - 86;
+    rr(W / 2 - tw / 2, y - 26, tw, 52, 8); ctx.fillStyle = 'rgba(12,18,15,0.92)'; ctx.fill();
+    ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(232,200,130,0.4)'; ctx.stroke();
+    text(G.toast.s, W / 2, y + 1, 24, '#f3ead8');
+    ctx.globalAlpha = 1;
   }
-  // the clock shop off screen: an arrow at the edge points the way
-  const dx = DOOR.x - c.x, dy = DOOR.y - c.y;
-  if (dx < 30 || dx > W - 30 || dy < 30 || dy > H - 30) {
-    const ang = Math.atan2(dy - H / 2, dx - W / 2), m = 96;
-    const k = Math.min((W / 2 - m) / Math.max(1e-6, Math.abs(Math.cos(ang))), (H / 2 - m) / Math.max(1e-6, Math.abs(Math.sin(ang))));
-    const x = W / 2 + Math.cos(ang) * k, y = H / 2 + Math.sin(ang) * k, pl = 0.6 + 0.4 * Math.sin(now / 250);
-    ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
-    ctx.beginPath(); ctx.moveTo(24, 0); ctx.lineTo(-10, -17); ctx.lineTo(-3, 0); ctx.lineTo(-10, 17); ctx.closePath();
-    ctx.shadowColor = '#7ff0e0'; ctx.shadowBlur = 10 + 10 * pl; ctx.fillStyle = '#9ff6ea'; ctx.fill();
-    ctx.restore();
-    text('舊鐘錶行', x - Math.cos(ang) * 58, y - Math.sin(ang) * 36, 20, 'rgba(243,234,216,0.85)');
-  }
-  // at the door: the 跳線 button
-  if (JP) {
-    const pl = 0.5 + 0.5 * Math.sin(now / 260);
-    ctx.save(); ctx.shadowColor = 'rgba(127,240,224,' + (0.45 + 0.45 * pl) + ')'; ctx.shadowBlur = 26;
-    ctx.beginPath(); ctx.moveTo(JP.x + 14, JP.y); ctx.lineTo(JP.x + JP.w, JP.y); ctx.lineTo(JP.x + JP.w - 14, JP.y + JP.h); ctx.lineTo(JP.x, JP.y + JP.h); ctx.closePath();
-    const g = ctx.createLinearGradient(0, JP.y, 0, JP.y + JP.h); g.addColorStop(0, '#f6d98f'); g.addColorStop(1, '#d6a246');
-    ctx.fillStyle = g; ctx.fill(); ctx.restore();
-    text('跳線', JP.x + JP.w / 2, JP.y + JP.h / 2 + 1, 30, '#1a1408', 'center', 900);
-  }
-  // the joystick: drawn where the finger went down, or resting at the bottom
-  const on = ptr && ptr.mode === 'joy', J = on ? { x: ptr.sx, y: ptr.sy } : L.joy;
-  circlePath(J.x, J.y, JOY_R); ctx.fillStyle = 'rgba(243,234,216,' + (on ? 0.12 : 0.06) + ')'; ctx.fill();
-  ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(243,234,216,' + (on ? 0.5 : 0.3) + ')'; ctx.stroke();
-  let kx = J.x, ky = J.y;
-  if (on) { const v = joyVec(); kx += v.x * v.m * JOY_R; ky += v.y * v.m * JOY_R; }
-  circlePath(kx, ky, 40); ctx.fillStyle = 'rgba(243,234,216,' + (on ? 0.6 : 0.3) + ')'; ctx.fill();
-  if (!on) text('搖桿', J.x, J.y, 22, 'rgba(26,20,16,0.85)');
   if (G.showParty) { const keep = PANEL; PANEL = L.partyEx; drawParty(); PANEL = keep; }
+}
+// A place's tag: its name, and what it is for.
+function drawTag(t, now) {
+  const R = t.r, pl = 0.5 + 0.5 * Math.sin(now / 280);
+  ctx.save();
+  if (t.gold) { ctx.shadowColor = 'rgba(232,200,130,' + (0.3 + 0.45 * pl) + ')'; ctx.shadowBlur = 22; }
+  ctx.beginPath(); ctx.moveTo(R.x + 12, R.y); ctx.lineTo(R.x + R.w, R.y); ctx.lineTo(R.x + R.w - 12, R.y + R.h); ctx.lineTo(R.x, R.y + R.h); ctx.closePath();
+  ctx.fillStyle = t.gold ? 'rgba(42,32,14,0.92)' : 'rgba(12,18,15,0.84)'; ctx.fill();
+  ctx.restore();
+  ctx.lineWidth = 2; ctx.strokeStyle = t.gold ? '#e8c882' : 'rgba(243,234,216,0.32)'; ctx.stroke();
+  if (t.top) {                                   // a little point down at the place
+    ctx.beginPath(); ctx.moveTo(t.ax - 9, R.y + R.h); ctx.lineTo(t.ax, R.y + R.h + 11); ctx.lineTo(t.ax + 9, R.y + R.h); ctx.closePath();
+    ctx.fillStyle = t.gold ? '#e8c882' : 'rgba(243,234,216,0.5)'; ctx.fill();
+  }
+  text(t.label, R.x + R.w / 2, R.y + 23, 25, t.gold ? '#ffe2a0' : '#f3ead8', 'center', 900);
+  text(t.sub, R.x + R.w / 2, R.y + 47, 17, t.gold ? '#e8c882' : 'rgba(243,234,216,0.6)', 'center', 500);
 }
 function drawIntro() {
   const I = G.intro, now = performance.now();
@@ -2403,51 +2904,70 @@ function drawBubble(k, P, now) {
 }
 
 // ---- in another timeline: its backdrop, the jump there, and the monsters leaping in ---------------
-function drawBackdrop(tl) {
-  const now = performance.now(), r = seeded(tl.home * 7919 + 11), hy = H * 0.22;
-  const g = ctx.createLinearGradient(0, 0, 0, H);
+function drawBackdrop(tl, c = ctx, cw = W, ch = H) {
+  const now = performance.now(), r = seeded(tl.seed != null ? tl.seed : tl.home * 7919 + 11), hy = ch * 0.22;
+  const g = c.createLinearGradient(0, 0, 0, ch);
   g.addColorStop(0, tl.sky[0]); g.addColorStop(0.2, tl.sky[1]); g.addColorStop(0.22, tl.ground); g.addColorStop(1, tl.sky[0]);
-  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  c.fillStyle = g; c.fillRect(0, 0, cw, ch);
   if (tl.id === 'stone') {
-    ctx.fillStyle = 'rgba(10,6,4,0.55)'; ctx.beginPath(); ctx.moveTo(0, hy);          // mesas on the horizon
-    for (let x = 0; x <= W; x += W / 8) ctx.lineTo(x, hy - 20 - r() * 70);
-    ctx.lineTo(W, hy); ctx.closePath(); ctx.fill();
+    c.fillStyle = 'rgba(10,6,4,0.55)'; c.beginPath(); c.moveTo(0, hy);          // mesas on the horizon
+    for (let x = 0; x <= cw; x += cw / 8) c.lineTo(x, hy - 20 - r() * 70);
+    c.lineTo(cw, hy); c.closePath(); c.fill();
     for (let i = 0; i < 24; i++) {                                                    // stones that glow
-      const y = hy + 20 + r() * (H - hy - 20), x = r() * W, k = 0.4 + (y - hy) / (H - hy), s = (5 + r() * 9) * k;
+      const y = hy + 20 + r() * (ch - hy - 20), x = r() * cw, k = 0.4 + (y - hy) / (ch - hy), s = (5 + r() * 9) * k;
       const pl = 0.5 + 0.5 * Math.sin(now / 700 + i * 1.7);
-      ctx.beginPath(); ctx.ellipse(x, y, s * 2.6, s * 1.2, 0, 0, Math.PI * 2); ctx.fillStyle = hexA(tl.mark, 0.06 + 0.08 * pl); ctx.fill();
-      ctx.beginPath(); ctx.ellipse(x, y, s, s * 0.6, 0, 0, Math.PI * 2); ctx.fillStyle = hexA(tl.mark, 0.35 + 0.35 * pl); ctx.fill();
+      c.beginPath(); c.ellipse(x, y, s * 2.6, s * 1.2, 0, 0, Math.PI * 2); c.fillStyle = hexA(tl.mark, 0.06 + 0.08 * pl); c.fill();
+      c.beginPath(); c.ellipse(x, y, s, s * 0.6, 0, 0, Math.PI * 2); c.fillStyle = hexA(tl.mark, 0.35 + 0.35 * pl); c.fill();
     }
   } else if (tl.id === 'harbor') {
-    ctx.fillStyle = 'rgba(40,70,92,0.6)'; ctx.fillRect(0, hy - 46, W, 46);            // the sea
-    ctx.strokeStyle = 'rgba(207,234,255,0.25)'; ctx.lineWidth = 2;
-    for (let i = 0; i < 6; i++) { const y = hy - 40 + i * 7, o = (now / 40 + i * 50) % 80; ctx.beginPath(); for (let x = -o; x < W; x += 80) { ctx.moveTo(x, y); ctx.lineTo(x + 34, y); } ctx.stroke(); }
-    ctx.strokeStyle = 'rgba(0,0,0,0.3)'; ctx.lineWidth = 3;                           // planks, closer together toward the sea
-    for (let i = 1; i < 16; i++) { const y = hy + (H - hy) * Math.pow(i / 16, 1.5); ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
-    ctx.strokeStyle = hexA(tl.mark, 0.16); ctx.lineWidth = 2;                         // the wind, always blowing ashore
+    c.fillStyle = 'rgba(40,70,92,0.6)'; c.fillRect(0, hy - 46, cw, 46);            // the sea
+    c.strokeStyle = 'rgba(207,234,255,0.25)'; c.lineWidth = 2;
+    for (let i = 0; i < 6; i++) { const y = hy - 40 + i * 7, o = (now / 40 + i * 50) % 80; c.beginPath(); for (let x = -o; x < cw; x += 80) { c.moveTo(x, y); c.lineTo(x + 34, y); } c.stroke(); }
+    c.strokeStyle = 'rgba(0,0,0,0.3)'; c.lineWidth = 3;                           // planks, closer together toward the sea
+    for (let i = 1; i < 16; i++) { const y = hy + (ch - hy) * Math.pow(i / 16, 1.5); c.beginPath(); c.moveTo(0, y); c.lineTo(cw, y); c.stroke(); }
+    c.strokeStyle = hexA(tl.mark, 0.16); c.lineWidth = 2;                         // the wind, always blowing ashore
     for (let i = 0; i < 14; i++) {
-      const y = hy + r() * (H - hy), len = 60 + r() * 120, x = W - ((now / 3 * (0.6 + r()) + r() * W) % (W + len));
-      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + len, y); ctx.stroke();
+      const y = hy + r() * (ch - hy), len = 60 + r() * 120, x = cw - ((now / 3 * (0.6 + r()) + r() * cw) % (cw + len));
+      c.beginPath(); c.moveTo(x, y); c.lineTo(x + len, y); c.stroke();
+    }
+  } else if (tl.id === 'modern') {
+    for (let i = 0; i < 10; i++) {                                                    // the city at night, a few windows lit
+      const x = i * cw / 10 + r() * 16, w = cw / 10 - 10, h = 60 + r() * 130;
+      c.fillStyle = 'rgba(6,8,14,0.8)'; c.fillRect(x, hy - h, w, h);
+      c.fillStyle = 'rgba(240,206,130,0.4)';
+      for (let y = hy - h + 10; y < hy - 8; y += 14) if (r() < 0.4) c.fillRect(x + 5 + r() * (w - 14), y, 5, 6);
+    }
+    const dw = cw * 0.12, dh = (ch - hy) * 0.3, dx = cw / 2 - dw / 2, dy = hy + (ch - hy) * 0.08, pl = 0.75 + 0.25 * Math.sin(now / 300);
+    c.fillStyle = '#3a2420'; c.fillRect(dx - dw * 0.7, dy - dh * 0.25, dw * 2.4, dh * 1.25);         // the clock shop's front
+    const gl = c.createRadialGradient(cw / 2, dy + dh / 2, 0, cw / 2, dy + dh / 2, dw * 3);
+    gl.addColorStop(0, 'rgba(255,220,130,' + 0.45 * pl + ')'); gl.addColorStop(0.4, 'rgba(110,235,215,' + 0.2 * pl + ')'); gl.addColorStop(1, 'rgba(110,235,215,0)');
+    c.fillStyle = gl; c.fillRect(cw / 2 - dw * 3, dy + dh / 2 - dw * 3, dw * 6, dw * 6);
+    const dg = c.createLinearGradient(0, dy, 0, dy + dh); dg.addColorStop(0, '#8ff5e6'); dg.addColorStop(1, '#ffd86b');
+    c.fillStyle = dg; c.fillRect(dx, dy, dw, dh);                                                    // its door, glowing
+    c.strokeStyle = 'rgba(190,210,235,0.22)'; c.lineWidth = 2;                                       // typhoon rain
+    for (let i = 0; i < 70; i++) {
+      const x = (r() * cw + now / 3) % (cw + 60) - 30, y = (r() * ch + now / 1.3) % ch;
+      c.beginPath(); c.moveTo(x, y); c.lineTo(x - 10, y + 28); c.stroke();
     }
   } else {
     for (let i = 0; i < 9; i++) {                                                     // towers on the horizon, lit
-      const x = i * W / 9 + r() * 20, w = W / 9 - 14, h = 50 + r() * 110;
-      ctx.fillStyle = 'rgba(4,10,9,0.7)'; ctx.fillRect(x, hy - h, w, h);
-      ctx.fillStyle = hexA(tl.mark, 0.35);
-      for (let y = hy - h + 10; y < hy - 8; y += 16) if (r() < 0.5) ctx.fillRect(x + 6 + r() * (w - 16), y, 6, 6);
+      const x = i * cw / 9 + r() * 20, w = cw / 9 - 14, h = 50 + r() * 110;
+      c.fillStyle = 'rgba(4,10,9,0.7)'; c.fillRect(x, hy - h, w, h);
+      c.fillStyle = hexA(tl.mark, 0.35);
+      for (let y = hy - h + 10; y < hy - 8; y += 16) if (r() < 0.5) c.fillRect(x + 6 + r() * (w - 16), y, 6, 6);
     }
-    ctx.strokeStyle = hexA(tl.mark, 0.1); ctx.lineWidth = 2;                          // a grid floor running to the horizon
-    for (let i = -10; i <= 10; i++) { ctx.beginPath(); ctx.moveTo(W / 2 + i * 14, hy); ctx.lineTo(W / 2 + i * W * 0.22, H); ctx.stroke(); }
-    for (let i = 1; i < 12; i++) { const y = hy + (H - hy) * Math.pow(i / 12, 1.8); ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
-    ctx.lineWidth = 5; ctx.lineCap = 'round';                                         // thorny vines creeping in from the sides
+    c.strokeStyle = hexA(tl.mark, 0.1); c.lineWidth = 2;                          // a grid floor running to the horizon
+    for (let i = -10; i <= 10; i++) { c.beginPath(); c.moveTo(cw / 2 + i * 14, hy); c.lineTo(cw / 2 + i * cw * 0.22, ch); c.stroke(); }
+    for (let i = 1; i < 12; i++) { const y = hy + (ch - hy) * Math.pow(i / 12, 1.8); c.beginPath(); c.moveTo(0, y); c.lineTo(cw, y); c.stroke(); }
+    c.lineWidth = 5; c.lineCap = 'round';                                         // thorny vines creeping in from the sides
     for (let i = 0; i < 4; i++) {
-      const left = i % 2 === 0, x0 = left ? -10 : W + 10, y0 = hy + 80 + r() * (H - hy - 160), pl = 0.5 + 0.5 * Math.sin(now / 900 + i);
-      ctx.strokeStyle = hexA(tl.mark, 0.18 + 0.14 * pl);
-      ctx.beginPath(); ctx.moveTo(x0, y0);
-      ctx.bezierCurveTo(x0 + (left ? 1 : -1) * 120, y0 - 80, x0 + (left ? 1 : -1) * 60, y0 + 90, x0 + (left ? 1 : -1) * 200, y0 + 30);
-      ctx.stroke();
+      const left = i % 2 === 0, x0 = left ? -10 : cw + 10, y0 = hy + 80 + r() * (ch - hy - 160), pl = 0.5 + 0.5 * Math.sin(now / 900 + i);
+      c.strokeStyle = hexA(tl.mark, 0.18 + 0.14 * pl);
+      c.beginPath(); c.moveTo(x0, y0);
+      c.bezierCurveTo(x0 + (left ? 1 : -1) * 120, y0 - 80, x0 + (left ? 1 : -1) * 60, y0 + 90, x0 + (left ? 1 : -1) * 200, y0 + 30);
+      c.stroke();
     }
-    ctx.lineCap = 'butt';
+    c.lineCap = 'butt';
   }
 }
 function drawJump() {
@@ -2466,11 +2986,11 @@ function drawJump() {
     if (p > 0.55) { ctx.fillStyle = 'rgba(255,250,232,' + (p - 0.55) / 0.45 + ')'; ctx.fillRect(0, 0, W, H); }
     return;
   }
-  const tl = J.tl, q = (t - 0.8) / (JUMP_T - 0.8), y = H * 0.44;   // the other side: the timeline's name
+  const tl = J.tl, N = J.node, q = (t - 0.8) / (JUMP_T - 0.8), y = H * 0.44;   // the other side: where, and which photo
   drawBackdrop(tl);
   ctx.globalAlpha = Math.max(0, Math.min(1, q * 4, (1 - q) * 3));
-  text(tl.era, W / 2, y - 64, 26, tl.color, 'center', 700);
-  outlined(tl.name, W / 2, y, 76, '#fff6e2');
+  text(N.ch.n + '　' + tl.era + '・' + tl.name, W / 2, y - 66, 26, tl.color, 'center', 700);
+  outlined(N.name, W / 2, y, 72, '#fff6e2');
   ctx.fillStyle = '#e8c882'; ctx.fillRect(W / 2 - 40, y + 54, 80, 3);
   ctx.globalAlpha = 1;
   if (q < 0.4) { ctx.fillStyle = 'rgba(255,250,232,' + (1 - q / 0.4) + ')'; ctx.fillRect(0, 0, W, H); }
@@ -2478,7 +2998,7 @@ function drawJump() {
 // The first wave's monsters leaping in, in slow motion (behind the entry-skill link).
 function drawIntroFoes() {
   const I = G.intro, p = I.phase === 'slow' ? Math.min(1, I.t / 0.8) : 1, e = 1 - Math.pow(1 - p, 2);
-  G.run.tl.waves[0].forEach((k, j) => {
+  G.run.node.waves[0].forEach((k, j) => {
     const T = TYPES[k], S = SLOTS[j], r = T.r * S.s * (0.45 + 0.55 * e);
     const x = W / 2 + (S.x - W / 2) * e, y = S.y - 220 * (1 - e) - Math.sin(p * Math.PI) * 60;
     ctx.beginPath(); ctx.ellipse(x, S.y + T.r * S.s, r * 0.9, r * 0.28, 0, 0, Math.PI * 2); ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fill();
@@ -2486,6 +3006,91 @@ function drawIntroFoes() {
     ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,0.4)'; ctx.stroke();
     for (const sg of [-1, 1]) { circlePath(x + sg * r * 0.32, y - r * 0.12, r * 0.12); ctx.fillStyle = '#1a1410'; ctx.fill(); }
   });
+}
+
+// ---- drawing the story scenes ------------------------------------------------------------------------
+function wrapText(str, maxW, size, weight) {
+  ctx.font = weight + ' ' + size + 'px ' + FONT;
+  const rows = [];
+  let cur = '';
+  for (const chr of str) {
+    if (cur && ctx.measureText(cur + chr).width > maxW && !'，。、！？」』…）—'.includes(chr)) { rows.push(cur); cur = chr; }
+    else cur += chr;
+  }
+  if (cur) rows.push(cur);
+  return rows;
+}
+function drawStory() {
+  const S = G.story;
+  if (!S) return;
+  const now = performance.now(), Y = L.story, B = Y.box, line = S.lines[S.i], who = line[0];
+  drawBackdrop(S.scene);
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, 'rgba(6,8,10,0.45)'); g.addColorStop(0.5, 'rgba(6,8,10,0.2)'); g.addColorStop(1, 'rgba(6,8,10,0.88)');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  const typing = S.ch < line[1].length;
+  [S.seen.includes('shi') ? 'shi' : null, S.right].forEach((id, k) => { if (id) drawBust(CAST[id], Y.bust[k], id === who, typing && id === who, k, now); });
+  text(S.N.label + '　' + S.N.name, 36, 64, 24, 'rgba(243,234,216,0.75)', 'left');
+  rr(B.x, B.y, B.w, B.h, 10); ctx.fillStyle = 'rgba(10,14,12,0.9)'; ctx.fill();           // the text box
+  ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(232,200,130,0.3)'; ctx.stroke();
+  const tg = ctx.createLinearGradient(B.x, 0, B.x + B.w, 0);
+  tg.addColorStop(0, 'rgba(232,200,130,0)'); tg.addColorStop(0.5, '#e8c882'); tg.addColorStop(1, 'rgba(232,200,130,0)');
+  ctx.fillStyle = tg; ctx.fillRect(B.x + 30, B.y, B.w - 60, 2);
+  if (who) {                                     // the speaker's name plate, on their side
+    const sp = CAST[who], nx = who !== 'shi' ? B.x + B.w - 228 : B.x + 28;
+    ctx.beginPath(); ctx.moveTo(nx + 12, B.y - 26); ctx.lineTo(nx + 200, B.y - 26); ctx.lineTo(nx + 188, B.y + 22); ctx.lineTo(nx, B.y + 22); ctx.closePath();
+    ctx.fillStyle = sp.color; ctx.fill();
+    text(sp.name, nx + 100, B.y - 2, 28, '#1a1408', 'center', 900);
+  }
+  const size = LAND ? 28 : 30, lh = Math.round(size * 1.62), pad = 36;
+  let left = Math.floor(S.ch);
+  wrapText(line[1], B.w - pad * 2, size, who ? 500 : 400).forEach((r, n) => {
+    if (left <= 0) return;
+    text(r.slice(0, left), B.x + pad, B.y + 56 + n * lh, size, who ? '#f3ead8' : '#d9cfb6', 'left', who ? 500 : 400);
+    left -= r.length;
+  });
+  if (!typing) {                                 // done: a little arrow says tap for the next line
+    const ax = B.x + B.w - 40, ay = B.y + B.h - 30 + Math.sin(now / 160) * 4;
+    ctx.beginPath(); ctx.moveTo(ax - 11, ay - 7); ctx.lineTo(ax + 11, ay - 7); ctx.lineTo(ax, ay + 7); ctx.closePath(); ctx.fillStyle = '#e8c882'; ctx.fill();
+  }
+  text((S.i + 1) + '／' + S.lines.length, B.x + pad, B.y + B.h - 28, 19, 'rgba(243,234,216,0.4)', 'left', 500);
+  const K = Y.skip;                              // skip the rest of this story
+  ctx.beginPath(); ctx.moveTo(K.x + 12, K.y); ctx.lineTo(K.x + K.w, K.y); ctx.lineTo(K.x + K.w - 12, K.y + K.h); ctx.lineTo(K.x, K.y + K.h); ctx.closePath();
+  ctx.fillStyle = 'rgba(12,18,15,0.78)'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(243,234,216,0.3)'; ctx.stroke();
+  text('跳過劇情', K.x + K.w / 2, K.y + K.h / 2 + 1, 22, '#f3ead8', 'center', 700);
+}
+// A speaker seen from the front, chest up. The one talking is lit; the other waits in the dark.
+function drawBust(sp, P, lit, talking, side, now) {
+  const k = P.k * (lit ? 1 : 0.94), R = 92 * k, x = P.x, y = P.y + (lit ? Math.sin(now / 520) * 3 : 16);
+  ctx.globalAlpha = lit ? 1 : 0.42;
+  ctx.beginPath(); ctx.ellipse(x, y + R * 1.75, R * 1.18, R * 1.05, 0, 0, Math.PI * 2);   // shoulders
+  ctx.fillStyle = shade(sp.color, 0.55); ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,0.4)'; ctx.stroke();
+  if (sp.helmet) { ctx.fillStyle = '#e0b84a'; ctx.fillRect(x - R, y + R * 1.12, R * 2, R * 0.16); }   // the delivery jacket's stripe
+  if (sp.clock) {                                // the bureau's pocket watch
+    circlePath(x + R * 0.45, y + R * 1.45, R * 0.2); ctx.fillStyle = '#f4ecd8'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#c9a45a'; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x + R * 0.45, y + R * 1.45); ctx.lineTo(x + R * 0.45, y + R * 1.3); ctx.strokeStyle = '#2a2420'; ctx.stroke();
+  }
+  if (!sp.helmet) drawEars(sp.ears, x, y, R / 75, sp.color);
+  circlePath(x, y, R); ctx.fillStyle = sp.color; ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,0.4)'; ctx.stroke();
+  ctx.beginPath(); ctx.ellipse(x, y + R * 0.34, R * 0.48, R * 0.32, 0, 0, Math.PI * 2); ctx.fillStyle = 'rgba(255,248,232,0.32)'; ctx.fill();  // muzzle
+  const blink = (now / 1000 + side * 1.7) % 3.6 < 0.12;
+  for (const sg of [-1, 1]) {
+    const ex = x + sg * R * 0.34, ey = y - R * 0.02;
+    if (blink) { ctx.lineWidth = 4; ctx.strokeStyle = '#1a1410'; ctx.beginPath(); ctx.moveTo(ex - R * 0.1, ey); ctx.lineTo(ex + R * 0.1, ey); ctx.stroke(); continue; }
+    ctx.beginPath(); ctx.ellipse(ex, ey, R * 0.1, sp.clock ? R * 0.07 : R * 0.14, 0, 0, Math.PI * 2); ctx.fillStyle = '#1a1410'; ctx.fill();
+    circlePath(ex - R * 0.03, ey - R * 0.05, R * 0.035); ctx.fillStyle = '#ffffff'; ctx.fill();
+  }
+  ctx.beginPath(); ctx.ellipse(x, y + R * 0.22, R * 0.08, R * 0.055, 0, 0, Math.PI * 2); ctx.fillStyle = '#2a1e16'; ctx.fill();   // nose
+  ctx.beginPath();
+  if (talking && Math.sin(now / 70) > 0) { ctx.ellipse(x, y + R * 0.42, R * 0.09, R * 0.07, 0, 0, Math.PI * 2); ctx.fillStyle = '#5a2a22'; ctx.fill(); }
+  else { ctx.moveTo(x - R * 0.1, y + R * 0.4); ctx.quadraticCurveTo(x, y + R * 0.47, x + R * 0.1, y + R * 0.4); ctx.lineWidth = 3; ctx.strokeStyle = '#2a1e16'; ctx.stroke(); }
+  if (sp.helmet) {                               // 阿拾's delivery helmet
+    ctx.beginPath(); ctx.arc(x, y - R * 0.08, R * 1.06, Math.PI * 1.04, Math.PI * 1.96); ctx.closePath();
+    ctx.fillStyle = '#e0b84a'; ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,0.4)'; ctx.stroke();
+    rr(x - R * 0.86, y - R * 0.42, R * 1.72, R * 0.16, R * 0.08); ctx.fillStyle = '#2a2a30'; ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(x - R * 0.5, y - R * 0.86, R * 0.36, R * 0.12);
+  }
+  ctx.globalAlpha = 1;
 }
 
 let last = performance.now();
@@ -2516,18 +3121,142 @@ if (!tut.on) {
   document.getElementById('tutNote').textContent = '想再看新手教學，可以在暫停選單裡選「新手教學」';
 }
 document.getElementById('gear').onclick = () => {
-  if (['end', 'jump', 'tut'].some(id => document.getElementById(id).classList.contains('show'))) return;
+  if (['end', 'album', 'node', 'files', 'tut'].some(id => document.getElementById(id).classList.contains('show'))) return;
   paused = true; ptr = null; if (G) G.shake = 0; show('settings');
 };
 document.getElementById('resume').onclick = () => { hide('settings'); paused = false; last = performance.now(); };
 document.getElementById('restart').onclick = () => { hide('settings'); newGame(); paused = false; last = performance.now(); };
 document.getElementById('howto').onclick = () => { hide('settings'); show('rules'); };
-document.getElementById('again').onclick = () => { hide('end'); backToHub(); go(); };
-document.getElementById('tlList').innerHTML = TIMELINES.map((t, i) =>
-  '<button class="tl" data-i="' + i + '" style="--c:' + t.color + '"><span class="era">' + t.era + '</span><span class="nm">' + t.name + '</span>' +
-  '<span class="bl">' + t.blurb + '</span><span class="mt">' + t.waves.length + ' 波　' + PARTY[t.home].name + '的家鄉</span></button>').join('');
-document.querySelectorAll('#tlList .tl').forEach(b => { b.onclick = () => { hide('jump'); startExpedition(+b.dataset.i); go(); }; });
-document.getElementById('jumpBack').onclick = () => { hide('jump'); go(); };
+const $ = id => document.getElementById(id);
+$('again').onclick = () => {
+  hide('end');
+  const R = G.run, id = R && R.won ? R.node.id : null, fresh = R && R.fresh;
+  backToHub();
+  if (id) openAlbum(fresh ? id : null, id); else go();
+};
+$('retry').onclick = () => { hide('end'); const N = G.run.node; backToHub(true); startNode(N, { retry: true }); go(); };
+// ---- the time album ---------------------------------------------------------------------------------
+const album = { page: 0, busy: false, pics: null, node: null, hint: '', swiped: false };
+const nodeOpen = N => N.k === 0 || cleared.has(NODES[N.k - 1].id);
+function pics() { if (!album.pics) album.pics = NODES.map(makeThumb); return album.pics; }
+// A node's photo: its place and what you fight there (the last wave), with a little grain and warm light.
+function makeThumb(N) {
+  const cw = 480, chh = 360, cv = document.createElement('canvas');
+  cv.width = cw; cv.height = chh;
+  const c = cv.getContext('2d');
+  drawBackdrop(N.scene, c, cw, 820);             // drawn tall and cut off, so the horizon sits in the middle of the photo
+  if (N.waves) {
+    const wave = N.waves[N.waves.length - 1], n = wave.length;
+    wave.forEach((k, j) => {
+      const T = TYPES[k], r = T.r * (T.boss ? 1.05 : 0.6), x = cw * (0.5 + (j - (n - 1) / 2) * 0.27), y = (T.boss ? 238 : 272) + (j % 2 ? -6 : 4);
+      c.beginPath(); c.ellipse(x, y + r * 0.98, r * 0.9, r * 0.22, 0, 0, Math.PI * 2); c.fillStyle = 'rgba(0,0,0,0.35)'; c.fill();
+      c.beginPath(); c.ellipse(x, y, r * 0.92, r * 1.06, 0, 0, Math.PI * 2); c.fillStyle = shade(T.color, 0.5); c.fill();
+      c.fillStyle = hexA(N.scene.mark, 0.95);
+      for (const sg of [-1, 1]) { c.beginPath(); c.arc(x + sg * r * 0.3, y - r * 0.12, Math.max(3, r * 0.09), 0, Math.PI * 2); c.fill(); }
+    });
+  }
+  const r = seeded(N.k * 131 + 7);
+  c.fillStyle = 'rgba(255,240,210,0.06)';
+  for (let i = 0; i < 700; i++) c.fillRect(r() * cw, r() * chh, 1.6, 1.6);
+  let g = c.createRadialGradient(cw * 0.9, chh * 0.08, 0, cw * 0.9, chh * 0.08, cw * 0.6);
+  g.addColorStop(0, 'rgba(255,190,120,0.24)'); g.addColorStop(1, 'rgba(255,190,120,0)');
+  c.fillStyle = g; c.fillRect(0, 0, cw, chh);
+  g = c.createRadialGradient(cw / 2, chh / 2, chh * 0.32, cw / 2, chh / 2, cw * 0.62);
+  g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.55)');
+  c.fillStyle = g; c.fillRect(0, 0, cw, chh);
+  return cv.toDataURL('image/jpeg', 0.82);
+}
+// Open on the page of `dev` (it develops in front of you), or of `at`, or of the next photo to win.
+function openAlbum(dev, at) {
+  paused = true; ptr = null;
+  const cur = NODES.find(N => !cleared.has(N.id)) || NODES[NODES.length - 1], f = dev || at;
+  album.page = f ? NODES.find(N => N.id === f).ci : cur.ci;
+  renderAlbum(dev);
+  show('album');
+}
+function renderAlbum(dev) {
+  const C = CHAPTERS[album.page], P = pics(), el = $('page'), rots = [-3, 2.4, -1.6];
+  const got = NODES.filter(N => cleared.has(N.id)).length;
+  const devN = dev ? NODES.find(N => N.id === dev) : null, nextN = devN ? NODES[devN.k + 1] : null;
+  $('albumCount').textContent = '已顯影 ' + got + '／' + NODES.length;
+  el.innerHTML = '<p class="chap" style="--c:' + C.color + '">' + C.n + '</p><p class="chapName">' + C.name + '</p>' +
+    '<p class="chapEra">' + C.era + '・' + C.scene.name + '</p><div class="photos' + (C.nodes.length === 1 ? ' solo' : '') + '">' +
+    C.nodes.map((N, j) => {
+      let st = cleared.has(N.id) ? 'done' : nodeOpen(N) ? 'next' : 'locked';
+      if (N === devN) st = 'next';                       // shown undeveloped first, then it develops
+      if (N === nextN && st === 'next') st = 'locked';   // and after that the next one opens
+      return '<button class="photo ' + st + (N.boss ? ' boss' : '') + '" data-k="' + N.k + '" style="--rot:' + rots[j % 3] + 'deg">' +
+        '<span class="pic" style="background-image:url(' + P[N.k] + ')"></span><span class="q">？</span>' +
+        '<span class="cap"><i>' + N.label + '</i>' + (st === 'locked' ? '？？？' : N.name) + '</span><span class="stamp">已顯影</span></button>';
+    }).join('') + '</div>';
+  el.querySelectorAll('.photo').forEach(b => {
+    b.onclick = () => { if (!album.swiped && !b.classList.contains('locked')) openNode(NODES[+b.dataset.k]); };
+  });
+  if (devN) {
+    const a = el.querySelector('[data-k="' + devN.k + '"]');
+    setTimeout(() => { a.classList.remove('next'); a.classList.add('done', 'dev'); }, 450);
+    if (nextN && nextN.ci === album.page) {
+      const b = el.querySelector('[data-k="' + nextN.k + '"]');
+      setTimeout(() => { b.classList.remove('locked'); b.classList.add('next'); b.querySelector('.cap').innerHTML = '<i>' + nextN.label + '</i>' + nextN.name; }, 2500);
+    } else if (nextN) album.hint = '下一章「' + CHAPTERS[nextN.ci].name + '」打開了，往右翻';
+  }
+  $('pgPrev').disabled = album.page === 0;
+  $('pgNext').disabled = album.page === CHAPTERS.length - 1;
+  $('pgDots').innerHTML = CHAPTERS.map((c, i) => '<button class="' + (i === album.page ? 'on' : '') + '" data-p="' + i + '" aria-label="' + c.n + '"></button>').join('');
+  $('pgDots').querySelectorAll('button').forEach(b => { b.onclick = () => turnPage(+b.dataset.p); });
+  $('albumHint').textContent = album.hint || '點照片看看；左右滑動可以翻頁';
+  album.hint = '';
+}
+function turnPage(to) {
+  if (album.busy || to === album.page || to < 0 || to >= CHAPTERS.length) return;
+  const el = $('page'), fwd = to > album.page;
+  album.busy = true;
+  el.classList.remove('inL', 'inR');
+  el.classList.add(fwd ? 'outL' : 'outR');
+  setTimeout(() => {
+    album.page = to; renderAlbum();
+    el.classList.remove('outL', 'outR'); void el.offsetWidth; el.classList.add(fwd ? 'inL' : 'inR');
+    album.busy = false;
+  }, 200);
+}
+let swipe = null;
+$('book').addEventListener('pointerdown', e => { swipe = { x: e.clientX, y: e.clientY }; album.swiped = false; });
+$('book').addEventListener('pointerup', e => {
+  if (!swipe) return;
+  const dx = e.clientX - swipe.x, dy = e.clientY - swipe.y;
+  swipe = null;
+  if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.3) { album.swiped = true; turnPage(album.page + (dx < 0 ? 1 : -1)); }
+});
+$('pgPrev').onclick = () => turnPage(album.page - 1);
+$('pgNext').onclick = () => turnPage(album.page + 1);
+$('albumBack').onclick = () => { hide('album'); go(); };
+function openNode(N) {
+  const R = N.rule && RULES[N.rule], done = cleared.has(N.id);
+  $('nodePic').style.backgroundImage = 'url(' + pics()[N.k] + ')';
+  $('nodeChap').textContent = N.ch.n + '　' + N.label + '　' + N.scene.era + '・' + N.scene.name;
+  $('nodeName').textContent = N.name;
+  $('nodeBlurb').textContent = N.blurb;
+  const rt = $('nodeRule');
+  if (R) { rt.style.display = ''; rt.style.setProperty('--c', R.color); rt.innerHTML = '<b>場地規則　' + R.name + '</b><span>' + R.desc + '</span>'; }
+  else rt.style.display = 'none';
+  $('nodeMeta').textContent = (N.waves ? N.waves.length + ' 波' + (N.boss ? '　頭目「' + TYPES[N.boss].name + '」' : '') : '劇情') + (done ? '　已顯影' : '');
+  $('nodeGo').textContent = N.waves ? (done ? '再打一次' : '出發') : (done ? '再看一次' : '翻開');
+  album.node = N;
+  hide('album'); show('node');
+}
+$('nodeGo').onclick = () => { hide('node'); startNode(album.node); go(); };
+$('nodeBack').onclick = () => { hide('node'); renderAlbum(); show('album'); };
+// ---- the bureau's files: a fragment for each node won ----------------------------------------------------
+function openFiles() {
+  paused = true; ptr = null;
+  const got = NODES.filter(N => cleared.has(N.id)).length;
+  $('filesLede').textContent = '打贏一個節點就拿到一片，拼起來就是這個世界的真相。已收集 ' + got + '／' + NODES.length + ' 片。';
+  $('fragList').innerHTML = NODES.map(N => cleared.has(N.id)
+    ? '<div class="frag"><b>' + N.frag[0] + '</b><p>' + N.frag[1] + '</p></div>'
+    : '<div class="frag lock"><b>？？？</b><p>' + N.label + '「' + (nodeOpen(N) ? N.name : '？？？') + '」打贏之後取得</p></div>').join('');
+  show('files');
+}
+$('filesBack').onclick = () => { hide('files'); go(); };
 newGame();
 requestAnimationFrame(frame);
 // for automated play tests
@@ -2536,8 +3265,10 @@ window.proto = {
   get ZONES() { return ZONES; }, get DEF() { return DEF; }, get HOME() { return HOME; }, get CURSOR_HOME() { return CURSOR_HOME; },
   get ARENA() { return ARENA; }, get W() { return W; }, get H() { return H; },
   settings, toScreen, panelRow, PARTY, TYPES, CURSOR_R, PULL_MIN, PULL_MAX, SKILL_SPLIT, TAP_MAX_T, ENERGY_MAX,
-  tut, CIRCLE_R, BLOCK_TAKEN, RUN_FAST, startTurn, updateBars, TIMELINES, DOOR, jumpPrompt, WORLD, JOY_R, LINK_TIME, ANIM, toolRect, bubblePos, introMembers, camPos, areaOf, enemyToward, livingRow, heroFrame, startMove, playAct,
-  expedition(i) { startExpedition(i, true); },              // straight into a timeline's fight (tests only)
+  tut, CIRCLE_R, BLOCK_TAKEN, RUN_FAST, startTurn, updateBars, barRate, spawnWave, TIMELINES, NODES, CHAPTERS, RULES, DOOR, WORLD, LINK_TIME, ANIM,
+  bubblePos, introMembers, camPos, hubTags, menuRect, toHubScreen, areaOf, enemyToward, livingRow, heroFrame, startMove, playAct, album,
+  get cleared() { return cleared; },
+  node(k, quick) { startNode(NODES[k], { quick: quick !== false }); },   // straight into a node's fight (tests only)
 };
 </script>
 </body>
