@@ -10,52 +10,90 @@ html, body { margin: 0; height: 100%; background: #101612; overflow: hidden; tou
   -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; overscroll-behavior: none; }
 canvas { display: block; touch-action: none; }
 .ui { font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", "Heiti TC", system-ui, sans-serif; color: #f3ead8; }
-#gear { position: fixed; top: max(10px, env(safe-area-inset-top)); right: 10px; z-index: 5; font-size: 15px; padding: 8px 14px;
-  border-radius: 999px; border: 1px solid #ffffff33; background: #1b2620cc; color: #f3ead8; cursor: pointer; }
-.overlay { position: fixed; inset: 0; z-index: 10; display: none; align-items: center; justify-content: center;
-  background: #0b100dd9; padding: 16px; box-sizing: border-box; }
-.overlay.show { display: flex; }
-.card { width: min(460px, 100%); max-height: 100%; overflow: auto; background: #1d2a23; border: 1px solid #ffffff22;
-  border-radius: 16px; padding: 20px 20px 18px; box-sizing: border-box; line-height: 1.6; font-size: 15px; }
-.card h1 { font-size: 22px; margin: 0 0 10px; }
-.card h2 { font-size: 16px; margin: 14px 0 4px; color: #ffd36b; }
-.card p { margin: 4px 0; color: #d9d0bd; }
+button { -webkit-tap-highlight-color: transparent; }
+/* pause: an icon, top right */
+#gear { position: fixed; top: max(12px, env(safe-area-inset-top)); right: 12px; z-index: 5; width: 44px; height: 44px; padding: 0;
+  border-radius: 50%; border: 1px solid rgba(243,234,216,0.3); background: rgba(10,15,12,0.5); cursor: pointer;
+  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+#gear::before, #gear::after { content: ''; position: absolute; top: 14px; width: 4px; height: 16px; border-radius: 2px; background: #f3ead8; }
+#gear::before { left: 15px; }
+#gear::after { right: 15px; }
+#gear:active { transform: scale(0.94); }
+/* full-screen layers */
+.overlay { position: fixed; inset: 0; z-index: 10; display: none; align-items: center; justify-content: center; padding: 20px;
+  box-sizing: border-box; background: radial-gradient(ellipse at 50% 42%, rgba(18,28,23,0.7), rgba(3,5,4,0.95));
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+.overlay.show { display: flex; animation: fade .25s ease-out; }
+#tut { background: radial-gradient(ellipse at 50% 50%, rgba(6,9,7,0.35), rgba(3,5,4,0.75)); backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); }
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+.card { position: relative; width: min(440px, 100%); max-height: 100%; overflow: auto; box-sizing: border-box;
+  padding: 30px 26px 24px; line-height: 1.75; font-size: 15px;
+  background: linear-gradient(180deg, rgba(31,42,36,0.94), rgba(13,19,16,0.97));
+  border: 1px solid rgba(232,200,130,0.26);
+  clip-path: polygon(16px 0, 100% 0, 100% calc(100% - 16px), calc(100% - 16px) 100%, 0 100%, 0 16px);
+  animation: rise .32s cubic-bezier(.2,.8,.2,1); }
+.card::before { content: ''; position: absolute; left: 30px; right: 30px; top: 0; height: 2px;
+  background: linear-gradient(90deg, transparent, #e8c882, transparent); }
+.eyebrow { margin: 0 0 4px; font-size: 12px; font-weight: 700; letter-spacing: .38em; color: #bfa673; }
+.card h1 { margin: 0 0 16px; font-size: 26px; font-weight: 900; letter-spacing: .14em; color: #fff6e2; }
+.card h1::after { content: ''; display: block; width: 40px; height: 2px; margin-top: 10px; background: #e8c882; }
+.card h2 { margin: 20px 0 4px; font-size: 15px; letter-spacing: .1em; color: #e8c882; }
+.card p { margin: 4px 0; color: #cdc4b0; }
 .card b { color: #f3ead8; }
-.row { display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap; }
-.btn { flex: 1; min-height: 46px; border-radius: 12px; border: 0; font-size: 16px; font-weight: 700; cursor: pointer;
-  background: #f2b33d; color: #1d2a23; font-family: inherit; }
-.btn.alt { background: #33453b; color: #f3ead8; }
-label.set { display: block; margin-top: 14px; }
-label.set span { color: #ffd36b; font-weight: 700; }
-input[type=range] { width: 100%; }
-.seg { display: flex; gap: 6px; margin-top: 6px; }
-.seg button { flex: 1; min-height: 40px; border-radius: 10px; border: 1px solid #ffffff33; background: #26352d; color: #f3ead8;
-  font-family: inherit; font-size: 15px; cursor: pointer; }
-.seg button.on { background: #f2b33d; color: #1d2a23; border-color: #f2b33d; font-weight: 700; }
-.stats { margin: 8px 0 0; padding: 0; list-style: none; }
-#tut { background: #0b100d99; }
+/* title screen */
+.card.title { text-align: center; padding: 44px 28px 30px; }
+.card.title h1 { font-size: 40px; letter-spacing: .24em; margin-bottom: 10px; padding-left: .24em; }
+.card.title h1::after { margin: 14px auto 0; width: 56px; }
+.tag { font-size: 16px; letter-spacing: .2em; color: #e9e1cf !important; }
+.note { font-size: 13px; color: #9d957f !important; margin-top: 18px !important; }
+/* buttons */
+.row { display: flex; gap: 12px; margin-top: 22px; flex-wrap: wrap; }
+.btn { flex: 1; min-height: 52px; border: 0; cursor: pointer; font-family: inherit; font-size: 16px; font-weight: 800;
+  letter-spacing: .18em; color: #1a1408; background: linear-gradient(180deg, #f6d98f, #d6a246);
+  clip-path: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%); transition: transform .12s, filter .12s; }
+.btn.alt { color: #efe6d2; background: linear-gradient(180deg, rgba(243,234,216,0.12), rgba(243,234,216,0.04)); }
+.btn:active { transform: scale(0.97); filter: brightness(1.12); }
+/* the pause menu: a list, like a game's */
+.list { display: flex; flex-direction: column; gap: 6px; }
+.item { position: relative; min-height: 54px; padding: 0 44px 0 24px; border: 0; cursor: pointer; text-align: left;
+  font-family: inherit; font-size: 17px; font-weight: 700; letter-spacing: .2em; color: #e3dac6;
+  background: linear-gradient(90deg, rgba(243,234,216,0.07), rgba(243,234,216,0)); transition: background .15s, color .15s; }
+.item::before { content: ''; position: absolute; left: 0; top: 15px; bottom: 15px; width: 3px; background: rgba(232,200,130,0.35); }
+.item::after { content: ''; position: absolute; right: 22px; top: 50%; width: 8px; height: 8px; margin-top: -4px;
+  border-top: 2px solid rgba(243,234,216,0.45); border-right: 2px solid rgba(243,234,216,0.45); transform: rotate(45deg); }
+.item.primary { color: #fff6e2; background: linear-gradient(90deg, rgba(232,200,130,0.26), rgba(232,200,130,0.02)); }
+.item.primary::before { background: #e8c882; }
+.item:active { color: #fff6e2; background: linear-gradient(90deg, rgba(232,200,130,0.32), rgba(232,200,130,0.04)); }
+.item.quiet { color: #a99f8a; }
+/* results */
+.stats { margin: 4px 0 0; padding: 0; list-style: none; }
+.stats li { display: flex; justify-content: space-between; padding: 7px 2px; border-bottom: 1px solid rgba(243,234,216,0.08); color: #b9b09c; }
+.stats li b { color: #fff6e2; font-weight: 700; }
 #tutText { white-space: pre-line; }
-.stats li { display: flex; justify-content: space-between; border-bottom: 1px solid #ffffff14; padding: 4px 0; }
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
-<button id="gear" class="ui">設定</button>
+<button id="gear" class="ui" aria-label="暫停"></button>
 
-<div id="intro" class="overlay ui show"><div class="card">
-  <h1>拖曳招式（原型）</h1>
-  <p>回合制的小隊戰鬥原型，畫面先用簡單圖形，只看「好不好玩」。手機直拿、橫拿都能玩。</p>
-  <p id="tutNote">第一次玩會有幾段很短的新手教學，隨時可以跳過。</p>
+<div id="intro" class="overlay ui show"><div class="card title">
+  <p class="eyebrow">試玩版</p>
+  <h1>拖曳招式</h1>
+  <p class="tag">拖動招式，搶下每一秒</p>
+  <p id="tutNote" class="note">第一次遊玩會有簡短的新手教學，隨時可以跳過</p>
   <div class="row"><button class="btn" id="start">開始</button><button class="btn alt" id="startSkip">跳過教學</button></div>
 </div></div>
 
 <div id="tut" class="overlay ui"><div class="card">
+  <p class="eyebrow" id="tutCount">新手教學</p>
   <h1 id="tutTitle"></h1>
   <p id="tutText"></p>
   <div class="row"><button class="btn" id="tutOk">知道了</button><button class="btn alt" id="tutSkip">跳過教學</button></div>
 </div></div>
 
 <div id="rules" class="overlay ui"><div class="card">
+  <p class="eyebrow">遊戲指南</p>
   <h1>玩法說明</h1>
   <h2>主畫面：用搖桿走路</h2>
   <p>在畫面上按住拖動就是搖桿。地圖上有三群怪物，走太近牠們會撲上來，畫面進入慢動作。左上是小地圖，右邊是工具列（原型只做了「隊伍」）。</p>
@@ -64,7 +102,7 @@ input[type=range] { width: 100%; }
   <p>阿岩「岩甲」：全隊得到護盾。小風「先手風」：開戰時全隊在跑條上往前推一段。青棘「藤網」：敵人第一次出手只剩一半。</p>
   <h2>戰鬥：跑條決定誰出手</h2>
   <p>上方是跑條：我方三個角色和每隻敵人各自往右邊的<b>出手線</b>跑，速度都不一樣（小風最快、阿岩最慢；快爪快、重踏慢）。誰先碰到線就輪到誰。</p>
-  <p>輪到的角色會上場，頭上有一圈倒數（設定裡可以調秒數）。<b>時間內要出手，錯過就回到起點。</b>隊友碰到線時如果別人正在出手，就排隊等。<b>敵人碰到線就直接打過來</b>，就算在你的出手時間內也一樣：你的倒數先停住，防守完再繼續。</p>
+  <p>輪到的角色會上場，頭上有一圈倒數。<b>時間內要出手，錯過就回到起點。</b>隊友碰到線時如果別人正在出手，就排隊等。<b>敵人碰到線就直接打過來</b>，就算在你的出手時間內也一樣：你的倒數先停住，防守完再繼續。</p>
   <p>左邊的狀態欄是你的三個角色。敵人打的是正在場上的那位；有人倒下就換別人上場，<b>三個都倒下才算輸</b>。打贏一場，全隊回復一些生命，倒下的也會站起來。</p>
   <h2>出手：點敵人普攻，往後拉放技能</h2>
   <p><b>點敵人</b>就對牠普攻。<b>按住往後拉再放開</b>：短拉一技能、長拉二技能，反方向對準的敵人會出現準星，會一起被打到的也會標出來。放開後播這一招的攻擊動畫。</p>
@@ -74,27 +112,25 @@ input[type=range] { width: 100%; }
   <h2>敵方回合：把球拖進「閃」或「擋」</h2>
   <p>攻擊打到前，按住畫面滑動，把<b>球</b>拖進左半邊的「閃」或右半邊的「擋」。兩個圈一樣大，位置每次都不一樣。</p>
   <p><b>閃</b>：不受傷，下一招傷害 +30%（最多疊兩次），自己在跑條上也往前推一段。<b>擋</b>：只受一半傷害。<b>不動就吃下全部傷害。</b></p>
-  <div class="row"><button class="btn" id="rulesClose">關閉</button></div>
+  <div class="row"><button class="btn" id="rulesClose">返回</button></div>
 </div></div>
 
 <div id="settings" class="overlay ui"><div class="card">
-  <h1>設定</h1>
-  <label class="set">出手時間：<span id="turnVal">4.0</span> 秒
-    <input type="range" id="turnRange" min="2" max="6" step="0.5" value="4"></label>
-  <label class="set">閃擋反應時間：<span id="winVal">2.5</span> 秒
-    <input type="range" id="winRange" min="1.5" max="3.5" step="0.1" value="2.5"></label>
-  <label class="set">圓圈大小
-    <div class="seg" id="sizeSeg">
-      <button data-v="0.8">小</button><button data-v="1" class="on">中</button><button data-v="1.25">大</button>
-    </div></label>
-  <div class="row"><button class="btn" id="resume">繼續</button><button class="btn alt" id="restart">重新開始</button></div>
-  <div class="row"><button class="btn alt" id="howto">看玩法說明</button><button class="btn alt" id="tutAgain">重看新手教學</button></div>
+  <p class="eyebrow">選單</p>
+  <h1>暫停</h1>
+  <div class="list">
+    <button class="item primary" id="resume">繼續遊戲</button>
+    <button class="item" id="howto">玩法說明</button>
+    <button class="item" id="tutAgain">新手教學</button>
+    <button class="item quiet" id="restart">重新開始</button>
+  </div>
 </div></div>
 
 <div id="end" class="overlay ui"><div class="card">
+  <p class="eyebrow">戰鬥結算</p>
   <h1 id="endTitle"></h1>
   <ul class="stats" id="endStats"></ul>
-  <div class="row"><button class="btn" id="again">再玩一次</button></div>
+  <div class="row"><button class="btn" id="again">再來一次</button></div>
 </div></div>
 
 <script>
@@ -184,7 +220,7 @@ const GROUPS = [
   { name: '重踏一群', at: { x: 1720, y: 720 }, waves: [['bite', 'stomp', 'claw']] },
   { name: '林中一群', at: { x: 1320, y: 1840 }, waves: [['claw', 'stomp', 'bite']] },
 ];
-const settings = { window: 2.5, size: 1, turn: 4 };
+const settings = { window: 2.5, size: 1, turn: 4 };   // fixed: the player never tunes these
 const FONT = '"Noto Sans TC","PingFang TC","Microsoft JhengHei","Heiti TC",sans-serif';
 
 // Two layouts: portrait (phone held upright) and landscape (phone turned sideways, or a computer).
@@ -285,6 +321,8 @@ const TUT = {
 function tutStep(k) {
   if (!tut.on || tut.seen[k] || paused) return false;
   tut.seen[k] = true;
+  const keys = Object.keys(TUT);
+  document.getElementById('tutCount').textContent = '新手教學　' + (keys.filter(q => tut.seen[q]).length) + '／' + keys.length;
   document.getElementById('tutTitle').textContent = TUT[k][0];
   document.getElementById('tutText').textContent = TUT[k][1];
   paused = true; ptr = null;
@@ -947,7 +985,7 @@ function endGame(won) {
   paused = true;
   ptr = null;
   const s = G.stats;
-  document.getElementById('endTitle').textContent = won ? '過關！' : '全隊倒下';
+  document.getElementById('endTitle').textContent = won ? '勝利' : '全隊倒下';
   const rows = [['打贏', s.wins + '／' + GROUPS.length + ' 場'], ['連到的進場技', s.links + ' 個'],
     ['出招次數', s.shots + ' 次'], ['大招', s.ults + ' 次'], ['錯過出手', (s.missed || 0) + ' 次'], ['總傷害', s.dmg + ' 點'],
     ['閃開', s.dodge + ' 次'], ['擋下', s.block + ' 次'], ['被打中', s.hit + ' 次'], ['受到傷害', s.taken + ' 點'],
@@ -2168,24 +2206,13 @@ document.getElementById('tutAgain').onclick = () => {
 document.getElementById('rulesClose').onclick = () => { hide('rules'); show('settings'); };
 if (!tut.on) {
   document.getElementById('startSkip').style.display = 'none';
-  document.getElementById('tutNote').textContent = '想再看新手教學，可以到「設定」裡按「重看新手教學」。';
+  document.getElementById('tutNote').textContent = '想再看新手教學，可以在暫停選單裡選「新手教學」';
 }
 document.getElementById('gear').onclick = () => { if (document.getElementById('end').classList.contains('show')) return; paused = true; ptr = null; if (G) G.shake = 0; show('settings'); };
 document.getElementById('resume').onclick = () => { hide('settings'); paused = false; last = performance.now(); };
 document.getElementById('restart').onclick = () => { hide('settings'); newGame(); paused = false; last = performance.now(); };
 document.getElementById('howto').onclick = () => { hide('settings'); show('rules'); };
 document.getElementById('again').onclick = () => { hide('end'); newGame(); paused = false; last = performance.now(); };
-const turnRange = document.getElementById('turnRange');
-turnRange.oninput = () => { settings.turn = Number(turnRange.value); document.getElementById('turnVal').textContent = settings.turn.toFixed(1); };
-const winRange = document.getElementById('winRange');
-winRange.oninput = () => { settings.window = Number(winRange.value); document.getElementById('winVal').textContent = settings.window.toFixed(1); };
-for (const b of document.querySelectorAll('#sizeSeg button')) {
-  b.onclick = () => {
-    settings.size = Number(b.dataset.v);
-    for (const o of document.querySelectorAll('#sizeSeg button')) o.classList.toggle('on', o === b);
-  };
-}
-
 newGame();
 requestAnimationFrame(frame);
 // for automated play tests
