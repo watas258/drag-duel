@@ -61,23 +61,27 @@ input[type=range] { width: 100%; }
   <p>在畫面上按住拖動就是搖桿。地圖上有三群怪物，走太近牠們會撲上來，畫面進入慢動作。左上是小地圖，右邊是工具列（原型只做了「隊伍」）。</p>
   <h2>進場技：一筆連起來</h2>
   <p>慢動作時三個角色會跑出來，頭上各有一個<b>進場技</b>。一筆劃過它們，連到的就會發動，那位角色也多一些能量；<b>三個全連，效果變 1.5 倍</b>。</p>
-  <p>阿岩「岩甲」：全隊得到護盾。小風「先手風」：一開戰就打每隻敵人。青棘「藤網」：敵人第一次出手只剩一半。</p>
-  <h2>戰鬥：三個角色輪流上場</h2>
-  <p>左邊的狀態欄是你的三個角色。每個我方回合換下一位上場，敵人打的是正在場上的那位；有人倒下就換下一位，<b>三個都倒下才算輸</b>。打贏一場，全隊回復一些生命，倒下的也會站起來。</p>
-  <h2>你的回合：點敵人普攻，往後拉放技能</h2>
+  <p>阿岩「岩甲」：全隊得到護盾。小風「先手風」：開戰時全隊在跑條上往前推一段。青棘「藤網」：敵人第一次出手只剩一半。</p>
+  <h2>戰鬥：跑條決定誰出手</h2>
+  <p>上方是跑條：我方三個角色和每隻敵人各自往右邊的<b>出手線</b>跑，速度都不一樣（小風最快、阿岩最慢；快爪快、重踏慢）。誰先碰到線就輪到誰。</p>
+  <p>輪到的角色會上場，頭上有一圈倒數（設定裡可以調秒數）。<b>時間內要出手，錯過就回到起點。</b>隊友碰到線時如果別人正在出手，就排隊等。<b>敵人碰到線就直接打過來</b>，就算在你的出手時間內也一樣：你的倒數先停住，防守完再繼續。</p>
+  <p>左邊的狀態欄是你的三個角色。敵人打的是正在場上的那位；有人倒下就換別人上場，<b>三個都倒下才算輸</b>。打贏一場，全隊回復一些生命，倒下的也會站起來。</p>
+  <h2>出手：點敵人普攻，往後拉放技能</h2>
   <p><b>點敵人</b>就對牠普攻。<b>按住往後拉再放開</b>：短拉一技能、長拉二技能，反方向對準的敵人會出現準星，會一起被打到的也會標出來。放開後播這一招的攻擊動畫。</p>
   <h2>大招：隨時插進來</h2>
-  <p>出招、閃開、擋下都會集能量。能量滿了，狀態欄會亮起來，<b>點它就能開大招，不用等輪到他，也不會用掉回合</b>：自己回合隨時可以插進來；敵人出手的空檔點它，會在下一下攻擊前插入。再點一次取消。</p>
+  <p>出招、閃開、擋下都會集能量。能量滿了，狀態欄會亮起來，<b>點它就能開大招，不用等輪到他，也不會用掉誰的出手</b>，放大招時跑條整個停住。平常點了馬上開；敵人出手的空檔點它，會在下一下攻擊前插入。再點一次取消。</p>
   <p>阿岩「地裂」：用手指在場上畫一條線，放開後整條線裂開。<br>小風「旋風」：按住拖動旋風去捲敵人（最多三秒），放開後捲到的被連絞三下。<br>青棘「萬棘」：一筆劃過想打的敵人，串越多隻每隻越痛。</p>
   <h2>敵方回合：把球拖進「閃」或「擋」</h2>
   <p>攻擊打到前，按住畫面滑動，把<b>球</b>拖進左半邊的「閃」或右半邊的「擋」。兩個圈一樣大，位置每次都不一樣。</p>
-  <p><b>閃</b>：不受傷，下一招傷害 +30%（最多疊兩次）。<b>擋</b>：只受一半傷害。<b>不動就吃下全部傷害。</b></p>
+  <p><b>閃</b>：不受傷，下一招傷害 +30%（最多疊兩次），自己在跑條上也往前推一段。<b>擋</b>：只受一半傷害。<b>不動就吃下全部傷害。</b></p>
   <div class="row"><button class="btn" id="rulesClose">關閉</button></div>
 </div></div>
 
 <div id="settings" class="overlay ui"><div class="card">
   <h1>設定</h1>
-  <label class="set">反應時間：<span id="winVal">2.5</span> 秒
+  <label class="set">出手時間：<span id="turnVal">4.0</span> 秒
+    <input type="range" id="turnRange" min="2" max="6" step="0.5" value="4"></label>
+  <label class="set">閃擋反應時間：<span id="winVal">2.5</span> 秒
     <input type="range" id="winRange" min="1.5" max="3.5" step="0.1" value="2.5"></label>
   <label class="set">圓圈大小
     <div class="seg" id="sizeSeg">
@@ -119,7 +123,12 @@ const SLOWMO = 0.15;                             // how slow the world runs whil
 const LINK_TIME = 4.5;                           // seconds to link the entry skills
 const ENTRY_EN = 20;                             // energy for each member whose entry skill was linked
 const FULL_LINK = 1.5;                           // linking all three makes the effects this much stronger
-const BATTLE_HEAL = 15;                          // after a won fight: everyone heals this much, and the fallen get back up
+const BATTLE_HEAL = 15;
+// The action bar: every fighter runs toward the line at its own speed (spd = seconds to fill at normal speed).
+const RUN_FAST = 2.5;                            // nobody is acting: the bar runs this much faster
+const DODGE_PUSH = 0.2;                          // a dodge moves the one on stage this far ahead on the bar
+const SLOW_K = 1.7;                              // 纏藤: a tangled enemy takes this much longer to fill
+const START_AV = 0.25;                           // the party starts a fight this far along (plus a little luck)                          // after a won fight: everyone heals this much, and the fallen get back up
 const TOOLS = ['隊伍', '背包', '圖鑑'];
 
 // Each member: a basic attack (tap), skill 1 (short pull), skill 2 (long pull) and an ultimate with its own drag mode.
@@ -128,21 +137,21 @@ const TOOLS = ['隊伍', '背包', '圖鑑'];
 //         all = every enemy.  anim: which attack scene plays (see ANIM).  dmg: per strike on the target; side: on the others.
 //   en: energy the move gives its user.
 const PARTY = [
-  { id: 'rock', name: '阿岩', glyph: '岩', color: '#d9a066', ears: 'round',
+  { id: 'rock', name: '阿岩', glyph: '岩', color: '#d9a066', ears: 'round', spd: 6.4,
     basic: { name: '石拳', color: '#f0c890', area: 'single', anim: 'dash', dmg: 9, en: 25 },
     s1: { name: '碎石', color: '#8fd3ff', area: 'single', anim: 'shards', dmg: 6, en: 30, desc: '連丟三顆石頭，全打在對準的那隻' },
     s2: { name: '崩山', color: '#ff7b6b', area: 'blast', anim: 'slam', dmg: 14, side: 8, en: 35, desc: '跳起來砸下去，旁邊的也會被震到' },
     ult: { name: '地裂', mode: 'line', anim: 'crack', color: '#ffb35c', dmg: 30, desc: '用手指畫一條線，放開後整條線裂開' },
     entry: { name: '岩甲', kind: 'shield', v: 12, desc: '全隊護盾 12 點' } },
-  { id: 'wind', name: '小風', glyph: '風', color: '#9fc7d8', ears: 'pointy',
+  { id: 'wind', name: '小風', glyph: '風', color: '#9fc7d8', ears: 'pointy', spd: 5.0,
     basic: { name: '風刃', color: '#d8f0fa', area: 'single', anim: 'slash', dmg: 8, en: 25 },
-    s1: { name: '穿風', color: '#ffd36b', area: 'pierce', anim: 'gust', dmg: 12, side: 12, en: 30, desc: '一道直風穿過對準的那隻，再打到牠後面那隻' },
+    s1: { name: '穿風', color: '#ffd36b', area: 'pierce', anim: 'gust', dmg: 12, side: 12, push: 0.25, en: 30, desc: '一道直風穿過對準的那隻和牠後面那隻，被吹到的在跑條上往後退' },
     s2: { name: '三連風', color: '#8fe3d0', area: 'all', anim: 'blades', dmg: 9, side: 9, en: 35, desc: '三道風刃分頭打，每隻敵人都挨一下' },
     ult: { name: '旋風', mode: 'steer', anim: 'tornado', color: '#8fe3d0', dmg: 9, dur: 3, desc: '按住拖動旋風去捲敵人，放開後捲到的被連絞三下' },
-    entry: { name: '先手風', kind: 'strike', v: 8, desc: '開戰就打每隻敵人 8 點' } },
-  { id: 'thorn', name: '青棘', glyph: '棘', color: '#a9c48e', ears: 'leaf',
+    entry: { name: '先手風', kind: 'haste', v: 0.4, desc: '開戰時全隊跑條往前推 40%' } },
+  { id: 'thorn', name: '青棘', glyph: '棘', color: '#a9c48e', ears: 'leaf', spd: 5.8,
     basic: { name: '棘刺', color: '#d6ebbd', area: 'single', anim: 'spike', dmg: 9, en: 25 },
-    s1: { name: '纏藤', color: '#9ad07a', area: 'blast', anim: 'vines', dmg: 7, side: 7, weak: true, en: 30, desc: '藤蔓纏住牠和旁邊的，牠們下次出手只剩一半' },
+    s1: { name: '纏藤', color: '#9ad07a', area: 'blast', anim: 'vines', dmg: 7, side: 7, weak: true, slow: true, en: 30, desc: '藤蔓纏住牠和旁邊的：跑條變慢，下次出手只剩一半' },
     s2: { name: '棘爆', color: '#d6e86b', area: 'blast', anim: 'burst', dmg: 13, side: 9, heal: 4, en: 35, desc: '種子炸開打一片，每打中一隻全隊回 4 點' },
     ult: { name: '萬棘', mode: 'link', anim: 'chain', color: '#c8f08a', dmg: 13, desc: '一筆劃過想打的敵人，串越多隻每隻越痛' },
     entry: { name: '藤網', kind: 'weak', desc: '敵人第一次出手只剩一半' } },
@@ -165,9 +174,9 @@ const ANIM = {
   chain:   { dur: 1.7, hit: [1.0], step: 0.14, cut: 0.8, big: true },
 };
 const TYPES = {
-  claw:  { name: '快爪', hp: 40, r: 52, color: '#c9a27a', hits: [12],   tele: 0.6,  move: '撲抓' },
-  bite:  { name: '連咬', hp: 52, r: 56, color: '#97b27a', hits: [7, 7], tele: 0.55, move: '連咬兩口' },
-  stomp: { name: '重踏', hp: 96, r: 74, color: '#b48aa0', hits: [28],   tele: 1.0,  move: '重踏' },
+  claw:  { name: '快爪', hp: 40, r: 52, color: '#c9a27a', hits: [12],   tele: 0.6,  move: '撲抓', spd: 3.8 },
+  bite:  { name: '連咬', hp: 52, r: 56, color: '#97b27a', hits: [7, 7], tele: 0.55, move: '連咬兩口', spd: 4.6 },
+  stomp: { name: '重踏', hp: 96, r: 74, color: '#b48aa0', hits: [28],   tele: 1.0,  move: '重踏', spd: 6.2 },
 };
 // monster groups on the map; each fight can have several waves
 const GROUPS = [
@@ -175,7 +184,7 @@ const GROUPS = [
   { name: '重踏一群', at: { x: 1720, y: 720 }, waves: [['bite', 'stomp', 'claw']] },
   { name: '林中一群', at: { x: 1320, y: 1840 }, waves: [['claw', 'stomp', 'bite']] },
 ];
-const settings = { window: 2.5, size: 1 };
+const settings = { window: 2.5, size: 1, turn: 4 };
 const FONT = '"Noto Sans TC","PingFang TC","Microsoft JhengHei","Heiti TC",sans-serif';
 
 // Two layouts: portrait (phone held upright) and landscape (phone turned sideways, or a computer).
@@ -191,6 +200,7 @@ const LAYOUTS = {
     aimFrom: { x: 470, y: 800 },                              // pull directions are measured from here when picking a target
     label: { dx: 196, dy: -150 }, look: { x: 460, y: 380 },     // skill name beside the hero; where the hero faces when idle
     cut: { x: 696, y: 1186 },                                 // a move's name plate slides in here
+    tl: { x0: 50, x1: 630, y: 152 },                          // the action bar along the top
     map: { x: 112, y: 112, r: 84 }, tools: { x: 634, y: 150, w: 70, h: 270 }, joy: { x: 360, y: 1120 },  // main screen
     exHint: { x: 400, y: 100 }, partyEx: { x: 404, y: 172, w: 214, row: 92 },
     intro: [{ x: 360, y: 790, k: 0.95 }, { x: 170, y: 1000, k: 0.75 }, { x: 560, y: 950, k: 0.75 }], introHintY: 200, // the leader in the middle
@@ -206,6 +216,7 @@ const LAYOUTS = {
     aimFrom: { x: 930, y: 600 },
     label: { dx: 180, dy: -120 }, look: { x: 930, y: 320 },
     cut: { x: 1256, y: 672 },
+    tl: { x0: 420, x1: 1150, y: 94 },
     map: { x: 104, y: 104, r: 80 }, tools: { x: 1194, y: 110, w: 70, h: 270 }, joy: { x: 640, y: 606 },
     exHint: { x: 640, y: 44 }, partyEx: { x: 966, y: 110, w: 214, row: 88 },
     intro: [{ x: 640, y: 450, k: 0.8 }, { x: 330, y: 540, k: 0.65 }, { x: 950, y: 525, k: 0.65 }], introHintY: 56,
@@ -266,9 +277,10 @@ const teach = str => (tut.on ? str : '');
 const TUT = {
   map: ['走路', '手指按住畫面任何地方拖動，就是搖桿。\n地圖上有三群怪物，走近就會開戰。'],
   link: ['進場技', '慢動作時，一筆劃過角色頭上的泡泡，連到的進場技就會發動。\n三個全連，效果變 1.5 倍。'],
-  aim: ['你的回合', '點敵人：普攻。\n按住往後拉再放開：技能。短拉是一技能，長拉是二技能。\n反方向對準的敵人會出現準星，放開後播這一招的攻擊動畫。'],
-  def: ['敵人出手', '攻擊打到前，按住畫面滑動，把球拖進左邊的「閃」或右邊的「擋」。\n閃：不受傷，下一招傷害 +30%（最多疊兩次）。\n擋：只受一半傷害。\n不動就吃下全部傷害。'],
-  ult: ['大招', '能量滿了，狀態欄會亮起來，點它就能開大招，不用等輪到他。\n自己回合隨時可以插進來；敵人出手的空檔點它，會在下一下攻擊前插入。\n開大招不會用掉回合。'],
+  bar: ['跑條', '上面是跑條：我方三個角色和敵人各自往右邊的「出手線」跑，速度都不一樣。\n誰先碰到線，誰就出手。'],
+  aim: ['出手時間', '輪到的角色頭上有一圈倒數，時間內要出手，錯過就回到起點。\n點敵人：普攻。\n按住往後拉再放開：技能。短拉是一技能，長拉是二技能。\n反方向對準的敵人會出現準星。'],
+  def: ['敵人出手', '敵人一碰到出手線就會打過來，就算在你的出手時間內也一樣（倒數會先停住）。\n攻擊打到前，按住畫面滑動，把球拖進左邊的「閃」或右邊的「擋」。\n閃：不受傷，下一招傷害 +30%（最多疊兩次），跑條也往前推。\n擋：只受一半傷害。\n不動就吃下全部傷害。'],
+  ult: ['大招', '能量滿了，狀態欄會亮起來，點它就能開大招，不用等輪到他。\n平常點了馬上開；敵人出手的空檔點它，會在下一下攻擊前插入。\n開大招不會用掉誰的出手，跑條也會停住。'],
 };
 function tutStep(k) {
   if (!tut.on || tut.seen[k] || paused) return false;
@@ -283,6 +295,7 @@ function tutCheck() {
   const st = G.state;
   if (st === 'explore') return tutStep('map');
   if (st === 'intro') return G.intro.phase === 'link' && tutStep('link');
+  if (st === 'run' && G.battle) return tutStep('bar');
   if (st === 'aim' && G.battle && !G.ultArmed) {
     if (!tut.seen.aim) return tutStep('aim');
     if (G.party.some(m => !m.dead && m.en >= ENERGY_MAX)) return tutStep('ult');
@@ -345,8 +358,9 @@ function toScreen(x, y) {
 function newGame() {
   G = {
     state: 'explore', wave: 0, round: 1, hp: 0, maxHp: 0, counter: 0, enemies: [], queue: [], act: null,
-    party: PARTY.map(P => ({ P, name: P.name, hp: MEMBER_HP, maxHp: MEMBER_HP, en: 0, dead: false })),
+    party: PARTY.map(P => ({ P, name: P.name, hp: MEMBER_HP, maxHp: MEMBER_HP, en: 0, dead: false, av: 0, early: 0 })),
     active: 0, ultArmed: false, ult: null, fellThisTurn: false, insert: null, pendingUlt: null,
+    turn: null, readyQ: [], runHold: 0, striker: null,
     world: makeWorld(), intro: null, battle: null, shield: 0, showParty: false, fade: 0, fadeCol: '255,255,255',
     hero: { x: HOME.x, y: HOME.y, flash: 0, hurt: 0, guard: 0, dodgeT: 0, enter: 0.5, atk: 0, atkTier: 0, af: { x: 0, y: -1 }, fl: null, fr: null },
     cursor: { x: CURSOR_HOME.x, y: CURSOR_HOME.y, homing: false },
@@ -389,12 +403,12 @@ function spawnWave(i) {
   G.enemies = G.battle.waves[i].map((k, j) => {
     const T = TYPES[k];
     return { k, T, slot: j, r: Math.round(T.r * SLOTS[j].s), hp: T.hp, maxHp: T.hp, x: 0, y: 0, tx: 0, ty: 0, dead: false,
-      flash: 0, deathT: 0, lunge: 0, tele: 0, weak: false, kb: 0 };
+      flash: 0, deathT: 0, lunge: 0, tele: 0, weak: false, kb: 0, av: rnd(0, 0.3), slow: false };
   });
   placeEnemies(G.enemies);
   G.enemies.forEach((e, j) => { e.x = e.tx; e.y = -120 - j * 70; });
-  G.state = 'aim'; G.fellThisTurn = false;
-  banner('第 ' + (i + 1) + ' 波', member().name + ' 上場' + teach('：點敵人普攻，往後拉放技能'));
+  G.state = 'run'; G.turn = null; G.runHold = 0.8; G.pendingUlt = null;   // a member left on the line joins the queue again
+  banner('第 ' + (i + 1) + ' 波', teach('看上面的跑條：誰先碰到出手線，誰就出手'));
 }
 // Enemies stand in a row; each round they shift a little so the angles change.
 function placeEnemies(list) {
@@ -425,6 +439,9 @@ cvs.addEventListener('pointerdown', e => {
     for (let i = 0; i < G.party.length; i++) if (inRect(p, panelRow(i))) { ptr.mode = 'ui'; tapRow(i); return; }
     if (G.ultArmed) { ptr.mode = 'ult'; startUlt(p); return; }
     ptr.mode = 'aim'; ptr.tap = true;
+  } else if (G.state === 'run') {                // the bar is running: a full status bar opens its ultimate
+    for (let i = 0; i < G.party.length; i++) if (inRect(p, panelRow(i))) { ptr.mode = 'ui'; tapRow(i); return; }
+    // otherwise the finger just waits: it can start a pull once a turn comes up, or drag the ball if an enemy attacks
   } else if (canQueueUlt() && G.party.some((m, i) => !m.dead && (m.en >= ENERGY_MAX || G.pendingUlt === i) && inRect(p, panelRow(i)))) {
     ptr.mode = 'ui'; tapRow(G.party.findIndex((m, i) => inRect(p, panelRow(i))));
   } else if (G.state === 'enemy' && (!G.def || G.def.phase !== 'result')) { ptr.mode = 'def'; G.cursor.homing = false; }
@@ -491,10 +508,11 @@ function tapRow(i) {
   const m = G.party[i], R = panelRow(i);
   const say = (s, c) => popText(s, R.x + R.w / 2, R.y + R.h / 2, c || '#f3ead8', 26);
   if (m.dead) return say('已倒下', '#ff7b6b');
-  if (G.state === 'aim') {
+  if (G.state === 'aim' || G.state === 'run') {
     if (G.ultArmed && i === G.active) { cancelInsert(); return say('取消大招'); }
     if (m.en < ENERGY_MAX) return say('能量還不夠');
-    armUlt(i, 'aim');
+    armUlt(i, G.state);
+    G.state = 'aim';
     return say('大招準備', '#ffd36b');
   }
   if (G.state === 'enemy' || G.state === 'wait') {
@@ -517,7 +535,7 @@ function cancelInsert() {
   G.ultArmed = false; G.ult = null; G.insert = null;
   if (!I) return;
   if (!G.party[I.owner].dead) swapTo(I.owner);
-  if (I.resume === 'enemy') { G.state = 'enemy'; later(0.25, nextAttack); } else G.state = 'aim';
+  if (I.resume === 'enemy') { G.state = 'enemy'; later(0.25, nextAttack); } else G.state = I.resume === 'run' ? 'run' : 'aim';
 }
 // The ultimate's scene is over: back to whatever it cut into.
 function finishInsert() {
@@ -526,7 +544,8 @@ function finishInsert() {
   if (I && !G.party[I.owner].dead) swapTo(I.owner);
   if (G.enemies.every(e => e.dead)) { G.state = 'clear'; G.pendingUlt = null; later(0.6, waveClear); return; }
   if (I && I.resume === 'enemy') { G.state = 'enemy'; later(0.3, nextAttack); }
-  else G.state = 'aim';
+  else if (G.turn && !G.party[G.turn.i].dead) G.state = 'aim';
+  else { G.state = 'run'; G.runHold = 0.3; }
 }
 
 // ---- your turn: aim at an enemy, let go, and the move plays out as its own attack scene -------
@@ -610,6 +629,8 @@ function strike(A, s) {
   e.kb = 1;
   A.hitSet.add(e);
   if (A.m && A.m.weak && !e.dead) e.weak = true;
+  if (A.m && A.m.slow && !e.dead) e.slow = true;
+  if (A.m && A.m.push && !e.dead && e.av > 0) { e.av = Math.max(0, e.av - A.m.push); popText('後退', e.x + e.r * 0.7, e.y - e.r - 46, '#d8f0fa', 26); }
   burst(e.x, e.y, col, big ? 22 : 12, big ? 380 : 280);
   if (big) G.rings.push({ x: e.x, y: e.y, r: 20, max: e.r + 90, life: 0.35, color: col });
   G.shake = Math.max(G.shake, big ? 14 : 7);
@@ -640,8 +661,17 @@ function damage(e, amount, x, y) {
   }
 }
 function afterAttack() {
-  if (G.enemies.every(e => e.dead)) { G.state = 'clear'; later(0.6, waveClear); }
-  else { G.state = 'wait'; later(0.45, startEnemyTurn); }
+  endTurnOf();
+  if (G.enemies.every(e => e.dead)) { G.state = 'clear'; G.pendingUlt = null; later(0.6, waveClear); }
+  else { G.state = 'run'; G.runHold = 0.3; }
+}
+// The member whose turn it was goes back to the start of the bar (a dodge on its turn gives a head start).
+function endTurnOf() {
+  const T = G.turn;
+  if (!T) return;
+  const m = G.party[T.i];
+  m.av = Math.min(0.9, m.early || 0); m.early = 0;
+  G.turn = null;
 }
 function waveClear() {
   const B = G.battle;
@@ -668,7 +698,7 @@ function backToMap() {
   if (!G.party[G.active] || G.party[G.active].dead) G.active = 0;
   nextActive();                                  // whoever is up next opens the next fight
   Object.assign(G, { state: 'explore', enemies: [], act: null, def: null, ult: null, ultArmed: false, counter: 0, shield: 0,
-    battle: null, queue: [], insert: null, pendingUlt: null, fade: 0.7, fadeCol: '8,12,10' });
+    battle: null, queue: [], insert: null, pendingUlt: null, turn: null, readyQ: [], striker: null, fade: 0.7, fadeCol: '8,12,10' });
   G.world.safe = 1.5;                            // a moment before the next group can notice you
   if (ptr) ptr.mode = 'held';
   const left = G.world.groups.filter(g => g.alive).length;
@@ -733,12 +763,14 @@ function updateUlt(dt) {
 }
 
 // ---- enemy turn: dodge (left) or block (right) ----------------------------------------------
-function startEnemyTurn() {
+// An enemy reached the line: it attacks now, even in the middle of your member's time (that countdown waits).
+function enemyStrike(e) {
   G.state = 'enemy';
-  G.queue = [];
-  for (const e of G.enemies) if (!e.dead) e.T.hits.forEach((_, i) => G.queue.push({ e, i }));
-  banner('敵方回合', teach('攻擊打到前，把球拖進左邊「閃」或右邊「擋」'));
-  later(0.5, nextAttack);
+  G.striker = e;
+  G.queue = e.T.hits.map((_, i) => ({ e, i }));
+  if (ptr && ptr.mode !== 'ui') ptr.mode = 'held';   // a pull in progress is called off; the finger can drag the ball next
+  G.cursor.homing = true;
+  later(0.2, nextAttack);
 }
 function nextAttack() {
   if (G.state !== 'enemy') return;
@@ -800,6 +832,9 @@ function resolveDef(kind, c) {
   if (kind === 'dodge') {
     taken = 0; G.stats.dodge++; h.dodgeT = 0.4; gainEnergy(ENERGY_DODGE);
     G.counter = Math.min(COUNTER_MAX, G.counter + 1);
+    const me = member();                         // a dodge also moves you ahead on the bar
+    if (me.av >= 1 || (G.turn && G.turn.i === G.active)) me.early = Math.min(0.4, (me.early || 0) + DODGE_PUSH);
+    else me.av = Math.min(1, me.av + DODGE_PUSH);
     popText('閃開', tx, ty, '#8fd3ff', 44);
   } else if (kind === 'block') {
     taken = Math.max(1, Math.round(dmg * BLOCK_TAKEN)); G.stats.block++; h.guard = 0.55; gainEnergy(ENERGY_BLOCK);
@@ -820,8 +855,10 @@ function resolveDef(kind, c) {
     if (mb.hp <= 0) {
       mb.dead = true; mb.en = 0;
       popText(mb.name + ' 倒下', h.x + 90, h.y - HERO_R - 100, '#ff7b6b', 40);
+      const di = G.active;
+      G.readyQ = G.readyQ.filter(j => j !== di);
+      if (G.turn && G.turn.i === di) G.turn = null;
       if (!nextActive()) { G.state = 'over'; later(0.9, () => endGame(false)); }
-      else G.fellThisTurn = true;
     }
   }
 }
@@ -849,14 +886,62 @@ function updateDef(dt) {
 }
 function endEnemyTurn() {
   G.def = null;
-  G.round++;
   G.cursor.homing = true;
-  if (ptr && ptr.mode !== 'ui') ptr.mode = 'held';   // a finger still down from the enemy turn never fires by accident
-  placeEnemies(G.enemies.filter(e => !e.dead));
-  if (!G.fellThisTurn) nextActive();
-  G.fellThisTurn = false;
+  if (ptr && ptr.mode !== 'ui') ptr.mode = 'held';   // a finger still down from the attack never fires by accident
+  const e = G.striker;
+  G.striker = null;
+  if (e) { e.av = 0; e.slow = false; }
+  resumeBars();
+}
+// Back to what the enemy cut into: the member's turn (its countdown carries on) or the running bar.
+function resumeBars() {
+  const T = G.turn;
+  if (T && !G.party[T.i].dead) { swapTo(T.i); G.state = 'aim'; }
+  else { G.turn = null; G.state = 'run'; G.runHold = 0.25; }
+}
+
+// ---- the action bar -------------------------------------------------------------------------
+// Everyone runs toward the line at their own speed. A member who touches it gets a few seconds to act (miss it and
+// it is gone); a teammate who touches it while someone is acting waits in line; an enemy who touches it attacks at once.
+function barRate(u) { return u.T ? 1 / (u.T.spd * (u.slow ? SLOW_K : 1)) : 1 / u.P.spd; }
+function updateBars(dt) {
+  const st = G.state;
+  if (!G.battle || (st !== 'run' && st !== 'aim') || G.ultArmed || G.ult || G.act) return;  // frozen during moves, attacks and ultimates
+  if (G.runHold > 0) { G.runHold -= dt; return; }
+  if (st === 'aim') {
+    if (!G.turn) return;
+    G.turn.left -= dt;
+    if (G.turn.left <= 0) { missTurn(); return; }
+  }
+  const k = st === 'run' ? RUN_FAST : 1;           // nobody acting: the bar runs faster
+  for (const e of G.enemies) if (!e.dead) e.av = Math.min(1, e.av + dt * k * barRate(e));
+  G.party.forEach((m, i) => {
+    if (m.dead) return;
+    m.av = Math.min(1, m.av + dt * k * barRate(m));
+    if (m.av >= 1 && !G.readyQ.includes(i) && !(G.turn && G.turn.i === i)) G.readyQ.push(i);
+  });
+  const e = G.enemies.find(x => !x.dead && x.av >= 1);
+  if (e) { enemyStrike(e); return; }
+  if (st === 'run' && G.readyQ.length) startTurn(G.readyQ.shift());
+}
+function startTurn(i) {
+  const m = G.party[i];
+  G.readyQ = G.readyQ.filter(j => j !== i);
+  swapTo(i);
+  G.turn = { i, left: settings.turn, dur: settings.turn };
   G.state = 'aim';
-  banner('你的回合', member().name + ' 上場' + (G.counter ? '，下一招 +' + Math.round(G.counter * COUNTER_STEP * 100) + '%' : ''));
+  G.cursor.homing = true;
+  placeEnemies(G.enemies.filter(e => !e.dead));   // the enemies shift a little so the angles change
+  popText(m.name + ' 出手', HOME.x + HERO_R + 120, HOME.y - HERO_R - 30, m.P.color, 38);
+}
+// Time ran out: this member's chance is gone, back to the start of the bar.
+function missTurn() {
+  const m = G.party[G.turn.i];
+  endTurnOf();
+  popText(m.name + ' 錯過出手', HOME.x + HERO_R + 140, HOME.y - HERO_R - 30, '#ff9b8b', 38);
+  if (ptr && ptr.mode === 'aim') ptr.mode = 'held';
+  G.stats.missed = (G.stats.missed || 0) + 1;
+  G.state = 'run'; G.runHold = 0.3;
 }
 function endGame(won) {
   paused = true;
@@ -864,7 +949,7 @@ function endGame(won) {
   const s = G.stats;
   document.getElementById('endTitle').textContent = won ? '過關！' : '全隊倒下';
   const rows = [['打贏', s.wins + '／' + GROUPS.length + ' 場'], ['連到的進場技', s.links + ' 個'],
-    ['出招次數', s.shots + ' 次'], ['大招', s.ults + ' 次'], ['總傷害', s.dmg + ' 點'],
+    ['出招次數', s.shots + ' 次'], ['大招', s.ults + ' 次'], ['錯過出手', (s.missed || 0) + ' 次'], ['總傷害', s.dmg + ' 點'],
     ['閃開', s.dodge + ' 次'], ['擋下', s.block + ' 次'], ['被打中', s.hit + ' 次'], ['受到傷害', s.taken + ' 點'],
     ['還站著', G.party.filter(m => !m.dead).map(m => m.name).join('、') || '沒有']];
   document.getElementById('endStats').innerHTML = rows.map(([a, b]) => '<li><span>' + a + '</span><b>' + b + '</b></li>').join('');
@@ -1004,7 +1089,9 @@ function startBattle() {
   const I = G.intro, mem = introMembers(), mult = I.full ? FULL_LINK : 1;
   const fx = I.linked.map(k => G.party[mem[k]]);
   const B = { gr: I.gr, waves: I.gr.g.waves, no: G.stats.wins + 1 };
-  Object.assign(G, { battle: B, intro: null, shield: 0, counter: 0, round: 1, fellThisTurn: false, fade: 0.8, fadeCol: '255,255,255' });
+  Object.assign(G, { battle: B, intro: null, shield: 0, counter: 0, round: 1, fellThisTurn: false, fade: 0.8, fadeCol: '255,255,255',
+    turn: null, readyQ: [], striker: null, runHold: 0 });
+  for (const m of G.party) { m.av = START_AV + rnd(0, 0.15); m.early = 0; }
   const h = G.hero;
   h.enter = 0.5; h.fl = null; h.fr = null; h.atk = 0; h.guard = 0;
   G.cursor.x = CURSOR_HOME.x; G.cursor.y = CURSOR_HOME.y; G.cursor.homing = false;
@@ -1014,13 +1101,10 @@ function startBattle() {
     const E = m.P.entry;
     if (E.kind === 'shield') G.shield += Math.round(E.v * mult);
     else if (E.kind === 'weak') for (const e of G.enemies) e.weak = true;
-    else if (E.kind === 'strike') later(0.9, () => {
-      if (G.battle !== B) return;
-      for (const e of G.enemies) if (!e.dead) { damage(e, E.v * mult, e.x, e.y - e.r * 0.4, true); burst(e.x, e.y, m.P.basic.color, 12, 300); }
-    });
+    else if (E.kind === 'haste') for (const p of G.party) if (!p.dead) p.av = Math.min(1, p.av + E.v * mult);
   }
   const names = fx.map(m => m.P.entry.name).join('＋');
-  banner('戰鬥開始！', names ? names + (I.full ? '　全連 1.5 倍' : '') : member().name + ' 上場' + teach('：點敵人普攻，往後拉放技能'));
+  banner('戰鬥開始！', names ? names + (I.full ? '　全連 1.5 倍' : '') : teach('看上面的跑條：誰先碰到出手線，誰就出手'));
 }
 
 // ---- effects --------------------------------------------------------------------------------
@@ -1114,6 +1198,7 @@ function update(dt) {
     c.x += (CURSOR_HOME.x - c.x) * kk; c.y += (CURSOR_HOME.y - c.y) * kk;
     if (dist(c.x, c.y, CURSOR_HOME.x, CURSOR_HOME.y) < 0.5) { c.x = CURSOR_HOME.x; c.y = CURSOR_HOME.y; c.homing = false; }
   }
+  updateBars(dt);
   updateAct(dt);
   updateUlt(dt);
   if (G.def) updateDef(dt);
@@ -1175,6 +1260,7 @@ function render() {
     drawFx();
     if (cam) { ctx.restore(); partyDim = heroLunge() ? 0.3 : 1; drawParty(); partyDim = 1; }
     drawHud();
+    drawTimeline();
     drawCutIn();
   }
   drawBanner();
@@ -1251,7 +1337,7 @@ function drawParty() {
     bar(R.x + 76, cy - 4, R.w - 88, 12, m.hp / m.maxHp, m.hp > m.maxHp * 0.3 ? '#8fcf7a' : '#ff7b6b');
     bar(R.x + 76, cy + 16, R.w - 88, 10, m.en / ENERGY_MAX, full ? '#ffd36b' : '#6fb7e8');
     ctx.globalAlpha = 1;
-    if (full && (G.state === 'aim' || canQueueUlt())) {
+    if (full && (G.state === 'aim' || G.state === 'run' || canQueueUlt())) {
       const pend = G.pendingUlt === i;
       outlined(on && G.ultArmed ? '再點一次取消' : pend ? '下一下前插入' : '點這裡開大招', R.x + R.w + 14, cy, 26, pend ? '#8fe3d0' : '#ffd36b', 'left');
     }
@@ -1709,10 +1795,10 @@ function drawDefense() {
     ctx.fillStyle = 'rgba(255,160,70,' + 0.06 * a + ')'; ctx.fillRect(MID_X, DEF.t, DEF.r - MID_X, DEF.b - DEF.t);
     const lx = LAND ? PANEL.x + PANEL.w + 24 : DEF.l + 14;      // landscape: start right of the status bars
     if (tut.on) {                                // teaching labels: only until the tutorial is done
-      text('← 閃避', lx, DEF.t - 30, 30, 'rgba(120,190,255,' + 0.95 * a + ')', 'left');
-      text('格擋 →', DEF.r - 14, DEF.t - 30, 30, 'rgba(255,180,100,' + 0.95 * a + ')', 'right');
-      text('不受傷，下一招 +30%', lx, DEF.t + 4, 24, 'rgba(243,234,216,' + 0.7 * a + ')', 'left', 400);
-      text('受一半傷害', DEF.r - 14, DEF.t + 4, 24, 'rgba(243,234,216,' + 0.7 * a + ')', 'right', 400);
+      text('← 閃避', lx, DEF.t + 16, 30, 'rgba(120,190,255,' + 0.95 * a + ')', 'left');
+      text('格擋 →', DEF.r - 14, DEF.t + 16, 30, 'rgba(255,180,100,' + 0.95 * a + ')', 'right');
+      text('不受傷，下一招 +30%', lx, DEF.t + 50, 24, 'rgba(243,234,216,' + 0.7 * a + ')', 'left', 400);
+      text('受一半傷害', DEF.r - 14, DEF.t + 50, 24, 'rgba(243,234,216,' + 0.7 * a + ')', 'right', 400);
     }
   }
   ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(243,234,216,' + (live ? 0.55 : 0.2) + ')';  // the centre line
@@ -1783,8 +1869,8 @@ function drawFx() {
 }
 function drawHud() {
   const BT = G.battle;
-  if (BT) text('戰鬥 ' + BT.no + '／' + GROUPS.length + (BT.waves.length > 1 ? '　第 ' + (G.wave + 1) + '／' + BT.waves.length + ' 波' : '') +
-    '　第 ' + G.round + ' 回合', 36, 44, 26, 'rgba(243,234,216,0.8)', 'left');
+  if (BT) text('戰鬥 ' + BT.no + '／' + GROUPS.length + (BT.waves.length > 1 ? '　第 ' + (G.wave + 1) + '／' + BT.waves.length + ' 波' : ''),
+    36, 44, 26, 'rgba(243,234,216,0.8)', 'left');
   const mb = member(), P = mb.P, D = G.def;
   let hint = '', color = 'rgba(243,234,216,0.85)';
   if (G.state === 'aim') {
@@ -1793,11 +1879,15 @@ function drawHud() {
     else if (ptr && ptr.mode === 'aim') {
       const d = Math.min(Math.hypot(ptr.x - ptr.sx, ptr.y - ptr.sy), PULL_MAX), m = moveFor(d);
       if (m) { hint = m.name + '：' + m.desc; color = m.color; } else hint = teach('點敵人是普攻；往後拉，反方向對準誰就打誰');
-    } else hint = mb.name + (tut.on ? ' 上場：點敵人普攻，往後拉放技能' : ' 的回合');
+    } else if (G.turn) {
+      hint = mb.name + ' 出手：剩 ' + Math.max(0, G.turn.left).toFixed(1) + ' 秒' + teach('，點敵人普攻、往後拉放技能');
+      if (G.turn.left < 1.5) color = '#ff9b8b';
+    }
   } else if (G.state === 'act' && G.act) {
     const M = G.act.kind === 'move' ? G.act.m : G.act.U;
     hint = M.desc ? M.name + '：' + M.desc : M.name + '（普攻）'; color = M.color;
   } else if (G.state === 'ult') { hint = P.ult.name + '：' + P.ult.desc; color = P.ult.color; }
+  else if (G.state === 'run') hint = teach('跑條上誰先碰到出手線，誰就出手');
   else if (G.pendingUlt != null && canQueueUlt()) { const q = G.party[G.pendingUlt]; hint = q.name + '的「' + q.P.ult.name + '」會在下一下攻擊前插入'; color = '#8fe3d0'; }
   else if (G.state === 'enemy' && D) {
     if (D.phase === 'tele') hint = '小心！' + D.a.e.T.move + '要來了';
@@ -1815,6 +1905,49 @@ function drawHud() {
     ? [[tap + '　' + pulls, soft], [ult + ctr, ready ? gold : G.counter ? orange : soft]]
     : [[pulls, soft], [tap + ctr, G.counter ? orange : soft], [ult, ready ? gold : soft]];
   if (!G.act) lines.forEach(([s, c], i) => text(s, L.kitX, L.kitY[i], 24, c, 'right'));  // the move's name plate uses this corner
+}
+// The action bar along the top: everyone runs toward the line on the right; whoever touches it acts.
+function drawTimeline() {
+  if (!G.battle || !L.tl) return;
+  const T = L.tl, w = T.x1 - T.x0, y = T.y, now = performance.now();
+  ctx.lineCap = 'round';
+  ctx.lineWidth = 10; ctx.strokeStyle = 'rgba(0,0,0,0.35)';
+  ctx.beginPath(); ctx.moveTo(T.x0, y); ctx.lineTo(T.x1, y); ctx.stroke();
+  ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(243,234,216,0.35)';
+  ctx.beginPath(); ctx.moveTo(T.x0, y); ctx.lineTo(T.x1, y); ctx.stroke();
+  ctx.lineWidth = 5; ctx.strokeStyle = '#ffd36b';
+  ctx.beginPath(); ctx.moveTo(T.x1, y - 32); ctx.lineTo(T.x1, y + 32); ctx.stroke();
+  ctx.lineCap = 'butt';
+  text('出手', T.x1 + 10, y, 22, '#ffd36b', 'left');
+  const units = [];
+  for (const e of G.enemies) if (!e.dead) units.push({ e, av: e.av });
+  G.party.forEach((m, i) => { if (!m.dead) units.push({ m, i, av: m.av }); });
+  const key = u => u.av + (u.m && G.turn && G.turn.i === u.i ? 1 : 0);   // the one acting on top of anyone waiting at the line
+  units.sort((a, b) => key(a) - key(b));         // the ones closest to the line are drawn on top
+  for (const u of units) {
+    const x = T.x0 + w * u.av;
+    if (u.m) {                                   // our members: round, above the line
+      const on = G.turn && G.turn.i === u.i, r = on ? 20 : 16, cy = y - 17;
+      if (on) { const pl = 0.5 + 0.5 * Math.sin(now / 120); circlePath(x, cy, r + 6 + 3 * pl); ctx.fillStyle = hexA(u.m.P.color, 0.4); ctx.fill(); }
+      circlePath(x, cy, r); ctx.fillStyle = u.m.P.color; ctx.fill();
+      ctx.lineWidth = 3; ctx.strokeStyle = on ? '#ffffff' : 'rgba(0,0,0,0.5)'; ctx.stroke();
+      text(u.m.P.glyph, x, cy + 1, on ? 22 : 18, '#1a1410');
+    } else {                                     // enemies: square, below the line
+      const e = u.e, hit = G.striker === e, s = hit ? 19 : 15, cy = y + 17;
+      rr(x - s, cy - s, s * 2, s * 2, 7); ctx.fillStyle = e.T.color; ctx.fill();
+      ctx.lineWidth = 3; ctx.strokeStyle = hit ? '#ff7b6b' : 'rgba(110,20,20,0.8)'; ctx.stroke();
+      text(e.T.name[0], x, cy + 1, hit ? 20 : 17, '#1a1410');
+      if (e.slow) text('慢', x, cy + s + 14, 18, '#9ad07a');
+    }
+  }
+  if (G.state === 'aim' && G.turn && !G.ultArmed) {   // the member's time: a ring around the hero runs down
+    const f = clamp(G.turn.left / G.turn.dur, 0, 1), h = G.hero, R = HERO_R + 18;
+    ctx.lineWidth = 9; ctx.strokeStyle = 'rgba(0,0,0,0.35)';
+    circlePath(h.x, h.y, R); ctx.stroke();
+    ctx.strokeStyle = G.turn.left < 1.5 ? '#ff7b6b' : '#f3ead8'; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.arc(h.x, h.y, R, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * f); ctx.stroke();
+    ctx.lineCap = 'butt';
+  }
 }
 function drawBanner() {
   const B = G.banner, D = G.def;
@@ -2042,6 +2175,8 @@ document.getElementById('resume').onclick = () => { hide('settings'); paused = f
 document.getElementById('restart').onclick = () => { hide('settings'); newGame(); paused = false; last = performance.now(); };
 document.getElementById('howto').onclick = () => { hide('settings'); show('rules'); };
 document.getElementById('again').onclick = () => { hide('end'); newGame(); paused = false; last = performance.now(); };
+const turnRange = document.getElementById('turnRange');
+turnRange.oninput = () => { settings.turn = Number(turnRange.value); document.getElementById('turnVal').textContent = settings.turn.toFixed(1); };
 const winRange = document.getElementById('winRange');
 winRange.oninput = () => { settings.window = Number(winRange.value); document.getElementById('winVal').textContent = settings.window.toFixed(1); };
 for (const b of document.querySelectorAll('#sizeSeg button')) {
@@ -2059,7 +2194,7 @@ window.proto = {
   get ZONES() { return ZONES; }, get DEF() { return DEF; }, get HOME() { return HOME; }, get CURSOR_HOME() { return CURSOR_HOME; },
   get ARENA() { return ARENA; }, get W() { return W; }, get H() { return H; },
   settings, toScreen, panelRow, PARTY, TYPES, CURSOR_R, PULL_MIN, PULL_MAX, SKILL_SPLIT, TAP_MAX_T, ENERGY_MAX,
-  tut, CIRCLE_R, BLOCK_TAKEN, GROUPS, WORLD, JOY_R, LINK_TIME, ANIM, toolRect, bubblePos, introMembers, camPos, areaOf, enemyToward, livingRow, heroFrame, startMove, playAct,
+  tut, CIRCLE_R, BLOCK_TAKEN, RUN_FAST, startTurn, updateBars, GROUPS, WORLD, JOY_R, LINK_TIME, ANIM, toolRect, bubblePos, introMembers, camPos, areaOf, enemyToward, livingRow, heroFrame, startMove, playAct,
   encounter(i) { startEncounter(G.world.groups[i]); },    // jump straight to a fight (tests only)
 };
 </script>
