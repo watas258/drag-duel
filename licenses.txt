@@ -32,3 +32,9 @@ Noto Sans TC　© 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Na
 Noto Serif TC　© 2017-2023 Adobe (http://www.adobe.com/).
 SIL Open Font License 1.1　https://openfontlicense.org
 遊戲沒有附帶字型檔；畫面上的字用裝置自己的字型顯示。
+
+------------------------------------------------------------------------
+標題曲和短旋律的樂器錄音（鋼琴、卡林巴琴、鐘琴、豎琴、弦樂、鼓）　CC0 1.0（公共領域，不要求標示）
+Versilian Community Sample Library　https://github.com/sgossner/VCSL
+VSCO 2 Community Edition　https://github.com/sgossner/VSCO-2-CE
+Recorded by Sam Gossner / Versilian Studios; upright piano by Simon Dalzell / Ivy Audio
