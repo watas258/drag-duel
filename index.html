@@ -2,18 +2,33 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file: 'unsafe-inline' 'wasm-unsafe-eval' 'unsafe-eval'; style-src 'self' file: 'unsafe-inline'; img-src 'self' file: data: blob:; font-src 'self' file: data:; media-src 'self' file: blob: data:; connect-src 'self' file: blob: data:; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0B0F12">
-<title>拖曳招式（雛形）</title>
-<meta name="claude:search" content="回合制的小動物三人小隊戰鬥遊戲雛形，手機直拿橫拿都能玩。颱風夜三點十七分之後的城市，大樓門口的街是據點，點舊鐘錶行翻開「時光相簿」：每張照片是一段劇情加一場戰鬥，打贏照片就顯影。序章三張、第一章「超市」四張，章末頭目「回來的」。據點有角色、編隊、委託、手機簡訊、背包、檔案和設定。">
-<link rel="stylesheet" href="css/base.css">
-<link rel="stylesheet" href="css/screens.css">
-<link rel="stylesheet" href="css/char.css">
+<title>拖曳招式</title>
+<meta name="description" content="颱風夜三點十七分，送外送的阿拾醒在一個壞掉的世界。拖曳出招的回合制遊戲，手機、電腦的瀏覽器都能玩。">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="拖曳招式">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="css/game.1d62f1c8.css">
+<link rel="preload" as="image" href="assets/portraits/title_port.webp?h=1c9b7512" media="(max-aspect-ratio: 21/20)" fetchpriority="low">
+<link rel="preload" as="image" href="assets/portraits/title_land.webp?h=253b3a31" media="(min-aspect-ratio: 21/20)" fetchpriority="low">
+<style>.ddLoad .tiSkip,.ddLoad .tiMenu{visibility:hidden}</style>
+<script>(function(){var d={"assets/audio/bgm_battle.js":"assets/audio/bgm_battle.js?h=e0fd0ca6","assets/audio/bgm_boss.js":"assets/audio/bgm_boss.js?h=ee2956ed","assets/audio/bgm_hub.js":"assets/audio/bgm_hub.js?h=0033aa17","assets/audio/bgm_story.js":"assets/audio/bgm_story.js?h=d0b41605","assets/audio/sfx_cine.js":"assets/audio/sfx_cine.js?h=d4a5b5cc","assets/fx/ink_ashi_0.webp":"assets/fx/ink_ashi_0.webp?h=6dcd2546","assets/fx/ink_ashi_1.webp":"assets/fx/ink_ashi_1.webp?h=9152fd19","assets/fx/ink_ashi_2.webp":"assets/fx/ink_ashi_2.webp?h=d97cd7da","assets/fx/ink_com_0.webp":"assets/fx/ink_com_0.webp?h=ff7eeb2b","assets/fx/ink_com_1.webp":"assets/fx/ink_com_1.webp?h=92c0f638","assets/fx/ink_com_2.webp":"assets/fx/ink_com_2.webp?h=5444b955","assets/fx/ink_com_3.webp":"assets/fx/ink_com_3.webp?h=27e59bc6","assets/fx/ink_com_4.webp":"assets/fx/ink_com_4.webp?h=38d5fbe4","assets/fx/ink_foe_0.webp":"assets/fx/ink_foe_0.webp?h=6e1b6788","assets/fx/ink_foe_1.webp":"assets/fx/ink_foe_1.webp?h=83248ff8","assets/fx/ink_foe_2.webp":"assets/fx/ink_foe_2.webp?h=87611b9c","assets/fx/ink_foe_3.webp":"assets/fx/ink_foe_3.webp?h=178b8bc1","assets/fx/ink_mi_0.webp":"assets/fx/ink_mi_0.webp?h=e2ac5bd3","assets/fx/ink_mi_1.webp":"assets/fx/ink_mi_1.webp?h=ed04abe6","assets/fx/ink_mi_2.webp":"assets/fx/ink_mi_2.webp?h=09c47e06","assets/fx/ink_mi_3.webp":"assets/fx/ink_mi_3.webp?h=21823f9e","assets/fx/ink_qing_0.webp":"assets/fx/ink_qing_0.webp?h=d843dd2e","assets/fx/ink_qing_1.webp":"assets/fx/ink_qing_1.webp?h=2a8590fd","assets/fx/ink_zhong_0.webp":"assets/fx/ink_zhong_0.webp?h=e9f06d3b","assets/fx/ink_zhong_1.webp":"assets/fx/ink_zhong_1.webp?h=eb178a7d","assets/models/ashi.glb.js":"assets/models/ashi.glb.js?h=0243fbc5","assets/models/back.glb.js":"assets/models/back.glb.js?h=07f4b460","assets/models/bite.glb.js":"assets/models/bite.glb.js?h=24c3f550","assets/models/claw.glb.js":"assets/models/claw.glb.js?h=9655ddd6","assets/models/lamp.glb.js":"assets/models/lamp.glb.js?h=87d1695a","assets/models/mi.glb.js":"assets/models/mi.glb.js?h=95c0f7bf","assets/models/qing.glb.js":"assets/models/qing.glb.js?h=c1b1e32d","assets/models/stomp.glb.js":"assets/models/stomp.glb.js?h=bc1aa706","assets/models/wildshi.glb.js":"assets/models/wildshi.glb.js?h=69ad9f9d","assets/models/zhong.glb.js":"assets/models/zhong.glb.js?h=b72478a9","assets/portraits/ashi_ava.webp":"assets/portraits/ashi_ava.webp?h=d681be64","assets/portraits/ashi_bust.webp":"assets/portraits/ashi_bust.webp?h=df214af7","assets/portraits/ashi_card.webp":"assets/portraits/ashi_card.webp?h=a8193f4b","assets/portraits/ashi_cut.webp":"assets/portraits/ashi_cut.webp?h=b15f9240","assets/portraits/ashi_faces.webp":"assets/portraits/ashi_faces.webp?h=cf0fe425","assets/portraits/back_ava.webp":"assets/portraits/back_ava.webp?h=0050180f","assets/portraits/back_bust.webp":"assets/portraits/back_bust.webp?h=c8aa3496","assets/portraits/mi_ava.webp":"assets/portraits/mi_ava.webp?h=b403fed0","assets/portraits/mi_bust.webp":"assets/portraits/mi_bust.webp?h=8cf14b4f","assets/portraits/mi_card.webp":"assets/portraits/mi_card.webp?h=354067b7","assets/portraits/mi_cut.webp":"assets/portraits/mi_cut.webp?h=a00201a0","assets/portraits/mi_faces.webp":"assets/portraits/mi_faces.webp?h=2f753298","assets/portraits/nian_ava.webp":"assets/portraits/nian_ava.webp?h=0cec0c95","assets/portraits/nian_bust.webp":"assets/portraits/nian_bust.webp?h=1a641620","assets/portraits/qing_ava.webp":"assets/portraits/qing_ava.webp?h=1f20cf24","assets/portraits/qing_bust.webp":"assets/portraits/qing_bust.webp?h=c578c0cf","assets/portraits/qing_card.webp":"assets/portraits/qing_card.webp?h=94cc643c","assets/portraits/qing_cut.webp":"assets/portraits/qing_cut.webp?h=ef987fa8","assets/portraits/qing_faces.webp":"assets/portraits/qing_faces.webp?h=29f0f0d3","assets/portraits/qi_ava.webp":"assets/portraits/qi_ava.webp?h=3be23500","assets/portraits/qi_bust.webp":"assets/portraits/qi_bust.webp?h=34a3ae41","assets/portraits/title_land.webp":"assets/portraits/title_land.webp?h=253b3a31","assets/portraits/title_port.webp":"assets/portraits/title_port.webp?h=1c9b7512","assets/portraits/ye_ava.webp":"assets/portraits/ye_ava.webp?h=bfb0d072","assets/portraits/ye_bust.webp":"assets/portraits/ye_bust.webp?h=7251ad92","assets/portraits/zhong_ava.webp":"assets/portraits/zhong_ava.webp?h=bdefb2df","assets/portraits/zhong_bust.webp":"assets/portraits/zhong_bust.webp?h=eb9a221f","assets/portraits/zhong_card.webp":"assets/portraits/zhong_card.webp?h=f8e73aaf","assets/portraits/zhong_cut.webp":"assets/portraits/zhong_cut.webp?h=cb69a7c9","assets/portraits/zhong_faces.webp":"assets/portraits/zhong_faces.webp?h=ed5d8ddf","assets/sets/arcade.glb.js":"assets/sets/arcade.glb.js?h=9feb4f3f","assets/sets/market.glb.js":"assets/sets/market.glb.js?h=3c12b766","assets/sets/typhoon.glb.js":"assets/sets/typhoon.glb.js?h=27f2da50"},b=["assets/portraits/title_land.webp?h=253b3a31","assets/portraits/title_port.webp?h=1c9b7512","assets/models/ashi.glb.js?h=0243fbc5","assets/portraits/ashi_ava.webp?h=d681be64","assets/portraits/ashi_bust.webp?h=df214af7","assets/portraits/ashi_card.webp?h=a8193f4b","assets/portraits/ashi_cut.webp?h=b15f9240","assets/portraits/ashi_faces.webp?h=cf0fe425","assets/models/claw.glb.js?h=9655ddd6","assets/fx/ink_com_0.webp?h=ff7eeb2b","assets/fx/ink_com_1.webp?h=92c0f638","assets/fx/ink_com_2.webp?h=5444b955","assets/fx/ink_com_3.webp?h=27e59bc6","assets/fx/ink_com_4.webp?h=38d5fbe4","assets/fx/ink_foe_0.webp?h=6e1b6788","assets/fx/ink_foe_1.webp?h=83248ff8","assets/fx/ink_foe_2.webp?h=87611b9c","assets/fx/ink_foe_3.webp?h=178b8bc1","assets/fx/ink_ashi_0.webp?h=6dcd2546","assets/fx/ink_ashi_1.webp?h=9152fd19","assets/fx/ink_ashi_2.webp?h=d97cd7da","assets/audio/bgm_battle.js?h=e0fd0ca6","assets/audio/bgm_story.js?h=d0b41605","assets/models/mi.glb.js?h=95c0f7bf","assets/portraits/mi_ava.webp?h=b403fed0","assets/portraits/mi_bust.webp?h=8cf14b4f","assets/portraits/mi_card.webp?h=354067b7","assets/portraits/mi_cut.webp?h=a00201a0","assets/portraits/mi_faces.webp?h=2f753298","assets/models/wildshi.glb.js?h=69ad9f9d","assets/fx/ink_mi_0.webp?h=e2ac5bd3","assets/fx/ink_mi_1.webp?h=ed04abe6","assets/fx/ink_mi_2.webp?h=09c47e06","assets/fx/ink_mi_3.webp?h=21823f9e","assets/audio/bgm_hub.js?h=0033aa17","assets/sets/arcade.glb.js?h=9feb4f3f","assets/models/qing.glb.js?h=c1b1e32d","assets/portraits/qing_ava.webp?h=1f20cf24","assets/portraits/qing_bust.webp?h=c578c0cf","assets/portraits/qing_card.webp?h=94cc643c","assets/portraits/qing_cut.webp?h=ef987fa8","assets/portraits/qing_faces.webp?h=29f0f0d3","assets/models/bite.glb.js?h=24c3f550","assets/models/stomp.glb.js?h=bc1aa706","assets/fx/ink_qing_0.webp?h=d843dd2e","assets/fx/ink_qing_1.webp?h=2a8590fd","assets/sets/market.glb.js?h=3c12b766","assets/models/zhong.glb.js?h=b72478a9","assets/portraits/zhong_ava.webp?h=bdefb2df","assets/portraits/zhong_bust.webp?h=eb9a221f","assets/portraits/zhong_card.webp?h=f8e73aaf","assets/portraits/zhong_cut.webp?h=cb69a7c9","assets/portraits/zhong_faces.webp?h=ed5d8ddf","assets/fx/ink_zhong_0.webp?h=e9f06d3b","assets/fx/ink_zhong_1.webp?h=eb178a7d","assets/models/back.glb.js?h=07f4b460","assets/portraits/back_ava.webp?h=0050180f","assets/portraits/back_bust.webp?h=c8aa3496","assets/models/lamp.glb.js?h=87d1695a","assets/audio/bgm_boss.js?h=ee2956ed","assets/portraits/qi_ava.webp?h=3be23500","assets/portraits/qi_bust.webp?h=34a3ae41","assets/audio/sfx_cine.js?h=d4a5b5cc","assets/portraits/nian_ava.webp?h=0cec0c95","assets/portraits/nian_bust.webp?h=1a641620","assets/portraits/ye_ava.webp?h=bfb0d072","assets/portraits/ye_bust.webp?h=7251ad92","assets/sets/typhoon.glb.js?h=27f2da50"],t=window,i=document,w=/^https?:$/.test(location.protocol),_={};function r(s){if(s=String(s),s.length>300)return s;var e=d[s.split("?")[0]]||s;return _[e]=1,e}function o(s){var e=t[s]&&t[s].prototype,a=e&&Object.getOwnPropertyDescriptor(e,"src");!a||!a.set||Object.defineProperty(e,"src",{configurable:!0,enumerable:a.enumerable,get:a.get,set:function(u){a.set.call(this,r(u))}})}if(o("HTMLScriptElement"),o("HTMLImageElement"),o("HTMLMediaElement"),t.Audio){var h=t.Audio;t.Audio=function(s){var e=new h;return s!==void 0&&(e.src=s),e},t.Audio.prototype=h.prototype}if(t.fetch){var l=t.fetch;t.fetch=function(s,e){return l.call(t,typeof s=="string"?r(s):s,e)}}function p(s){i.readyState==="loading"?i.addEventListener("DOMContentLoaded",s):s()}i.documentElement.classList.add("ddLoad"),p(function(){i.documentElement.classList.remove("ddLoad")});var n=!1;function g(){n||(n=!0,p(function(){var s=i.getElementById("start");s&&(s.textContent="沒有載完，點一下再試一次",i.addEventListener("click",function(e){e.stopImmediatePropagation(),location.reload()},!0))}))}function m(s){p(function(){var e=i.querySelector(".tiVer");e&&e.textContent.indexOf(s)<0&&(e.textContent+="　"+s)})}function f(){var s=navigator.connection;return!!(s&&(s.saveData||/2g/.test(s.effectiveType||"")))}function c(){var s=0;(function e(){for(;s<b.length&&_[b[s]];)s++;if(!(s>=b.length)){if(t.DD&&DD.stage&&DD.stage.live)return setTimeout(e,3e3);fetch(b[s++],{priority:"low"}).then(function(a){return a.arrayBuffer()}).then(function(){setTimeout(e,60)},function(){setTimeout(e,5e3)})}})()}t.addEventListener("load",function(){if(!(!w||n)){var s=!0;try{s=t.top===t}catch(a){s=!1}var e=s&&"serviceWorker"in navigator&&t.isSecureContext;if(!e){!f()&&t.fetch&&setTimeout(c,2500);return}navigator.serviceWorker.addEventListener("message",function(a){a.data&&a.data.full&&m("已存好，沒網路也能玩")}),navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(function(){return navigator.serviceWorker.ready}).then(function(a){f()||setTimeout(function(){a.active.postMessage({fill:1})},2500)}).catch(function(){f()||setTimeout(c,2500)})}}),t.ddBoot={fail:g,at:r}})();</script>
+<script src="js/game.b16d9104.js" defer onerror="ddBoot.fail()"></script>
+<script src="js/three.6807cc4f.js" defer onerror="ddBoot.fail()"></script>
+<script src="js/stage.8117b676.js" defer onerror="ddBoot.fail()"></script>
 </head>
 <body>
-<canvas id="c"></canvas>
+<canvas id="c3d" style="display:none;position:fixed;left:0;top:0;z-index:0;pointer-events:none"></canvas>
+<canvas id="c" style="position:relative;z-index:1"></canvas>
 
-<!-- 據點 HUD（不擋 canvas；街上的熱點和隊友還是點 canvas） -->
 <div id="hud" class="ui"><div class="frame">
   <div class="hudTop">
     <p class="eyebrow">現代</p>
@@ -26,7 +41,6 @@
   <nav class="hudDock" id="hudDock"></nav>
 </div></div>
 
-<!-- 劇情對白（不擋：canvas 畫背景氣氛） -->
 <div id="story" class="ui"><div class="frame">
   <p class="stTitle" id="stTitle"></p>
   <div class="stBtns"><button class="stB" id="stAuto">自動</button><button class="stB" id="stLog">紀錄</button><button class="stB" id="stSkip">跳過</button><button class="stB stMenu" id="stMenu" aria-label="選單"></button></div>
@@ -49,7 +63,6 @@
 
 <button id="gear" class="hide" aria-label="暫停"></button>
 
-<!-- 標題 -->
 <div id="intro" class="scr ui show"><div class="tiSky"><i class="cloud c1"></i><i class="cloud c2"></i><i class="cloud c3"></i></div>
   <div class="frame tiFrame">
     <svg class="tiCity" viewBox="0 0 720 700" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
@@ -80,16 +93,15 @@
       <h1 class="t-display tiLogo">拖曳招式</h1>
       <p class="tiSub">颱風夜，三點十七分</p>
     </div>
-    <button class="tiTap" id="start">點一下，繼續</button>
+    <button class="tiTap" id="start">等一下，電快來了</button>
     <button class="btn btn-text tiSkip" id="startSkip">跳過新手教學</button>
     <p class="tiNote cap" id="tutNote"></p>
-    <p class="tiVer cap">雛形 v0.4</p>
+    <p class="tiVer cap">雛形 v0.4　12/23 01:05</p>
     <button class="btn-round tiMenu" id="titleMenu" aria-label="設定"></button>
   </div>
   <div class="rain"></div><div class="grain"></div><div class="vignette"></div>
 </div>
 
-<!-- 新手教學：一次一句 -->
 <div id="tut" class="scr ui"><div class="tutDim"></div><div class="frame"><div class="tutCard panel cut rise">
   <p class="eyebrow lamp" id="tutCount">新手教學</p>
   <p class="t-h3" id="tutTitle"></p>
@@ -97,7 +109,6 @@
   <div class="row2"><button class="btn btn-text noarrow" id="tutSkip">跳過教學</button><button class="btn btn-glass" id="tutOk">知道了</button></div>
 </div></div></div>
 
-<!-- 玩法說明 -->
 <div id="rules" class="scr ui"><div class="scr-bg"></div><div class="frame"><div class="sheet panel cut rise">
   <div class="sheetHead"><button class="btn-round" id="rulesClose" aria-label="返回"></button><div><p class="eyebrow">遊戲指南</p><h1 class="t-h1">玩法說明</h1></div></div>
   <div class="sheetBody rulesBody">
@@ -112,13 +123,12 @@
     <h2 class="t-h3">出手</h2>
     <p class="body-s"><b>點敵人</b>是普攻。<b>按住往後拉再放開</b>是技能：短拉一招、長拉另一招，反方向對準的敵人會出現準星。能量滿了，<b>點那個人那一列</b>，隨時可以插進大招。</p>
     <h2 class="t-h3">敵人出手</h2>
-    <p class="body-s">敵人打過來以前，按住畫面滑動，把球拖進「閃」或「擋」。閃開不受傷，下一招也會比較痛；擋下只受一點傷。不動，就整下吃下去。</p>
+    <p class="body-s">敵人打過來以前，按住畫面滑動，把球拖進「閃」或「擋」。閃開不受傷，下一招也會比較痛；擋下只痛一半，後面兩位還會各拿一點能量。不動，就整下吃下去。</p>
     <h2 class="t-h3">頭像旁邊的小牌</h2>
     <p class="body-s">那是狀態。流血和灼燒會一直扣血；弱化的打得比較輕；有破綻的挨打比較痛；慢的跑條跑得慢；護盾會先幫你擋。</p>
   </div>
 </div></div></div>
 
-<!-- 設定（暫停） -->
 <div id="settings" class="scr ui"><div class="scr-bg"></div><div class="frame"><div class="sheet setSheet panel cut rise">
   <div class="sheetHead"><div><p class="eyebrow">暫停</p><h1 class="t-h1">設定</h1></div></div>
   <div class="sheetBody" id="setBody"></div>
@@ -126,7 +136,6 @@
   <div class="setConfirm" id="setConfirm"></div>
 </div></div></div>
 
-<!-- 時光相簿 -->
 <div id="album" class="scr ui"><div class="scr-bg"></div><div class="frame">
   <div class="albumHead">
     <button class="btn-round" id="albumBack" aria-label="回到街上"></button>
@@ -138,7 +147,6 @@
   <p class="albumHint cap" id="albumHint"></p>
 </div></div>
 
-<!-- 照片卡 -->
 <div id="node" class="scr ui"><div class="scr-bg"></div><div class="frame nodeFrame">
   <button class="btn-round nodeX" id="nodeBack" aria-label="關閉"></button>
   <div class="nodePhoto"><div class="nodePaper paper"><div class="nodePic" id="nodePic"></div><p class="nodeCap hand" id="nodeCapt"></p><i class="tape"></i></div></div>
@@ -153,31 +161,26 @@
   </div>
 </div></div>
 
-<!-- 檔案 -->
 <div id="files" class="scr ui"><div class="scr-bg"></div><div class="frame"><div class="sheet panel cut rise">
   <div class="sheetHead"><button class="btn-round" id="filesBack" aria-label="返回"></button><div><p class="eyebrow">舊鐘錶行的抽屜</p><h1 class="t-h1">檔案</h1></div><span class="sheetCount num" id="filesLede"></span></div>
   <div class="tabs" id="filesTabs"></div>
   <div class="sheetBody filesBody" id="fragList"></div>
 </div></div></div>
 
-<!-- 委託 -->
 <div id="tasks" class="scr ui"><div class="scr-bg"></div><div class="frame"><div class="sheet panel cut rise">
   <div class="sheetHead"><button class="btn-round" id="tasksBack" aria-label="返回"></button><div><p class="eyebrow">備忘</p><h1 class="t-h1">任務</h1></div></div>
   <div class="tabs" id="tasksTabs"></div>
   <div class="sheetBody tasksBody" id="tasksBody"></div>
 </div></div></div>
 
-<!-- 手機 -->
 <div id="phone" class="scr ui"><div class="scr-bg"></div><div class="frame"><div class="phoneBody rise" id="phoneBody"></div></div></div>
 
-<!-- 背包 -->
 <div id="bag" class="scr ui"><div class="scr-bg"></div><div class="frame"><div class="sheet panel cut rise bagSheet">
   <div class="sheetHead"><button class="btn-round" id="bagBack" aria-label="返回"></button><div><p class="eyebrow">外送保溫袋</p><h1 class="t-h1">背包</h1></div></div>
   <div class="tabs" id="bagTabs"></div>
   <div class="bagMain"><div class="bagGrid" id="bagGrid"></div><div class="bagInfo" id="bagInfo"></div></div>
 </div></div></div>
 
-<!-- 結算 -->
 <div id="end" class="scr ui"><div class="resBg"></div><div class="frame resFrame">
   <div class="resPhoto"><div class="resPaper paper"><div class="resPic" id="resPic"></div><p class="resCap hand" id="resCap"></p></div></div>
   <div class="resSide">
@@ -195,71 +198,5 @@
 <div id="uiCards"></div>
 <div id="uiToast" class="ui"></div>
 <div id="uiFlash"></div>
-
-<script src="js/00-ns.js" defer></script>
-<script src="js/01-util.js" defer></script>
-<script src="js/data/tuning.js" defer></script>
-<script src="js/data/anims.js" defer></script>
-<script src="js/data/party.js" defer></script>
-<script src="js/data/enemies.js" defer></script>
-<script src="js/data/scenes.js" defer></script>
-<script src="js/data/rules.js" defer></script>
-<script src="js/data/hub.js" defer></script>
-<script src="js/data/story.js" defer></script>
-<script src="js/data/meta-chars.js" defer></script>
-<script src="js/data/meta-world.js" defer></script>
-<script src="js/data/waves.js" defer></script>
-<script src="js/core/layout.js" defer></script>
-<script src="js/core/save.js" defer></script>
-<script src="js/core/state.js" defer></script>
-<script src="js/engine/hero.js" defer></script>
-<script src="js/engine/bars.js" defer></script>
-<script src="js/engine/combat.js" defer></script>
-<script src="js/engine/moves.js" defer></script>
-<script src="js/engine/ults.js" defer></script>
-<script src="js/engine/enemy.js" defer></script>
-<script src="js/engine/story.js" defer></script>
-<script src="js/engine/flow.js" defer></script>
-<script src="js/engine/hub.js" defer></script>
-<script src="js/engine/input.js" defer></script>
-<script src="js/core/game-api.js" defer></script>
-<script src="js/kits/ashi.js" defer></script>
-<script src="js/kits/mi.js" defer></script>
-<script src="js/kits/qing.js" defer></script>
-<script src="js/kits/zhong.js" defer></script>
-<script src="js/kits/foes.js" defer></script>
-<script src="js/render/prim.js" defer></script>
-<script src="js/render/battle.js" defer></script>
-<script src="js/render/bosses.js" defer></script>
-<script src="js/render/foes.js" defer></script>
-<script src="js/render/world.js" defer></script>
-<script src="js/render/intro.js" defer></script>
-<script src="js/render/backdrops.js" defer></script>
-<script src="js/render/story.js" defer></script>
-<script src="js/fx/fxcore.js" defer></script>
-<script src="js/fx/fx.js" defer></script>
-<script src="js/fx/acts.js" defer></script>
-<script src="js/fx/sheets.js" defer></script>
-<script src="js/fx/audio.js" defer></script>
-<script src="js/fx/sfxmap.js" defer></script>
-<script src="js/ui/ui-core.js" defer></script>
-<script src="js/ui/char-kit.js" defer></script>
-<script src="js/ui/char-portrait.js" defer></script>
-<script src="js/ui/world-core.js" defer></script>
-<script src="js/ui/tutorial.js" defer></script>
-<script src="js/ui/overlays.js" defer></script>
-<script src="js/ui/album.js" defer></script>
-<script src="js/ui/files.js" defer></script>
-<script src="js/ui/char.js" defer></script>
-<script src="js/ui/char-team.js" defer></script>
-<script src="js/ui/world-title.js" defer></script>
-<script src="js/ui/world-hub.js" defer></script>
-<script src="js/ui/world-story.js" defer></script>
-<script src="js/ui/world-result.js" defer></script>
-<script src="js/ui/world-settings.js" defer></script>
-<script src="js/ui/world-tasks.js" defer></script>
-<script src="js/ui/world-phone.js" defer></script>
-<script src="js/ui/world-bag.js" defer></script>
-<script src="js/main.js" defer></script>
 </body>
 </html>

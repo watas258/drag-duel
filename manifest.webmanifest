@@ -1,0 +1,47 @@
+{
+ "id": "./",
+ "name": "拖曳招式",
+ "short_name": "拖曳招式",
+ "description": "颱風夜三點十七分，送外送的阿拾醒在一個壞掉的世界。拖曳出招的回合制遊戲，手機、電腦的瀏覽器都能玩。",
+ "lang": "zh-Hant-TW",
+ "dir": "ltr",
+ "start_url": "./",
+ "scope": "./",
+ "display": "standalone",
+ "display_override": [
+  "fullscreen",
+  "standalone"
+ ],
+ "orientation": "any",
+ "background_color": "#0B0F12",
+ "theme_color": "#0B0F12",
+ "categories": [
+  "games"
+ ],
+ "icons": [
+  {
+   "src": "icons/icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "icons/maskable-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "maskable"
+  },
+  {
+   "src": "icons/icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "icons/maskable-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ]
+}
