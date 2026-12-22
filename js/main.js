@@ -2,6 +2,7 @@
 // ---- main loop ------------------------------------------------------------------------------
 function update(dt) {
   if (tut.on && tutCheck()) return;
+  if (btTeachTick()) return;                     // a card the fight brought up (B.teach), at a quiet moment
   tickFx(dt);
   btTickPops(dt);
   if (G.hitstop > 0) { G.hitstop -= dt; return; }
@@ -52,18 +53,19 @@ function render() {
   const sh = paused ? 0 : G.shake;
   const sx = sh ? (Math.random() * 2 - 1) * sh : 0, sy = sh ? (Math.random() * 2 - 1) * sh : 0;
   ctx.setTransform(dpr * scale, 0, 0, dpr * scale, dpr * (offX + sx * scale), dpr * (offY + sy * scale));
+  const V = btView();                            // the whole window in logical units (a tall phone shows more than the frame)
   if (G.state === 'hub' || G.state === 'intro' || G.state === 'jump' || G.state === 'story') {
-    ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
+    ctx.save(); ctx.beginPath(); ctx.rect(V.x, V.y, V.w, V.h); ctx.clip();
     if (G.state === 'hub') { drawWorld(); drawHubHud(); }
     else if (G.state === 'jump') drawJump();
     else if (G.state === 'story') drawStory();
-    else { drawBackdrop(G.run.tl); drawIntroFoes(); drawIntro(); }
+    else { btBackdropView(G.run.tl); drawIntroFoes(); drawIntro(); }
     ctx.restore();
     drawFx();
   } else {
     const cam = actCam();                         // during an attack scene the camera leans in on the target
     if (cam) {
-      ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
+      ctx.save(); ctx.beginPath(); ctx.rect(V.x, V.y, V.w, V.h); ctx.clip();   // the whole window (a tall phone too)
       ctx.translate(cam.x, cam.y); ctx.scale(cam.z, cam.z); ctx.translate(-cam.x, -cam.y);
     }
     drawBoard();
@@ -85,8 +87,10 @@ function render() {
     drawCutIn();
   }
   drawBanner();
-  if (G.fade > 0) { ctx.fillStyle = 'rgba(' + G.fadeCol + ',' + Math.min(1, G.fade) + ')'; ctx.fillRect(0, 0, W, H); }
+  if (G.fade > 0) { ctx.fillStyle = 'rgba(' + G.fadeCol + ',' + Math.min(1, G.fade) + ')'; ctx.fillRect(V.x - 4, V.y - 4, V.w + 8, V.h + 8); }
 }
+// The whole window in the game's logical units: the 720×1280 (1280×720) frame plus whatever margins a phone of another shape adds.
+function btView() { return { x: -offX / scale, y: -offY / scale, w: vw / scale, h: vh / scale }; }
 let last = performance.now(), btSpeed = 1;      // btSpeed: tests only (proto.speed), several steps a frame
 const btFrameErr = new Set();
 // One bad drawing or hook must never stop the game: the error is reported (once per message) and the next frame comes anyway.
@@ -97,11 +101,28 @@ function btGuard(fn, what) {
     if (what === 'render') { try { ctx.restore(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; } catch (_) { /* fine */ } }
   }
 }
+// A full-screen menu (album, bag, files, settings…: the ones with the near-opaque .scr-bg) covers the canvas, and the
+// game is paused under it, so nothing there moves: it is drawn twice a second, not every frame (a phone's battery).
+// Screens the game shows through (the title, the result card, the tutorial cards, the story) keep every frame, and so
+// does a pause with no screen open (tests pause by hand).
+const BT_COVER = new Set(['album', 'node', 'files', 'tasks', 'phone', 'bag', 'settings', 'rules', 'credits']);
+let btIdleKey = '', btIdleAt = 0;
+function btCoveredBy() {
+  if (!paused || !DD.UI || !DD.UI.top) return null;
+  const t = DD.UI.top();
+  return t && BT_COVER.has(t) ? t : null;
+}
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   if (!paused && G) btGuard(() => { for (let i = 0; i < btSpeed && !paused; i++) update(dt); }, 'update');
+  const cover = btCoveredBy();
+  if (cover) {
+    const key = cover + '|' + vw + '|' + vh + '|' + (G ? G.state : '');
+    if (key === btIdleKey && now - btIdleAt < 500) return;
+    btIdleKey = key; btIdleAt = now;
+  } else btIdleKey = '';
   btGuard(render, 'render');
 }
 newGame();
@@ -115,7 +136,9 @@ window.proto = {
   tut, CIRCLE_R, BLOCK_TAKEN, RUN_FAST, startTurn, updateBars, barRate, spawnWave, TIMELINES, NODES, CHAPTERS, RULES, DOOR, WORLD, LINK_TIME, ANIM,
   bubblePos, introMembers, camPos, hubTags, menuRect, toHubScreen, areaOf, enemyToward, livingRow, heroFrame, startMove, playAct, album,
   get cleared() { return cleared; },
-  node(k, quick) { startNode(NODES[k], { quick: quick !== false }); },   // straight into a node's fight (tests only)
+  // straight into a node's fight (tests only). A node without a fixed party takes the saved team, filled up to three
+  // with the chapter-one fighters (a new save has only 阿拾); the real flow (DD.Game.startNode) never fills.
+  node(k, quick) { const N = typeof k === 'string' ? NODES.find(q => q.id === k) : NODES[k]; startNode(N, { quick: quick !== false, fill: true }); },
   // the battle framework (see _notes/kit_api.md)
   get B() { return DD.Battle; }, btKit, btMember, btMakeFoe, btSpawnFoe: (k, o) => btSpawnFoe(k, o), waveDone, enemyStrike, nextAttack, resolveDef,
   btAddStatus, btRemoveStatus, btStatus, btTick, btPush, btAddShield, btHurt, btHitFoe, btHeal, btEnergy, btBattleIds, btWaves, btHubParty,

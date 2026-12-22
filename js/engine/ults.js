@@ -4,7 +4,8 @@
 function tapRow(i) {
   const m = G.party[i], R = panelRow(i);
   if (!m) return;
-  const say = (s, c) => popText(s, R.x + R.w / 2, R.y + R.h / 2, c || '#f3ead8', 26);
+  // what the tap did, said by the one in front: on the bar it sat under the finger and over the names
+  const say = (s, c) => { btPop({ at: 'front', text: m.name + '　' + s, color: c || '#f3ead8', size: 30, dx: 80 }); };
   if (m.dead) return say('已倒下', '#ff7b6b');
   if (G.state === 'aim' || G.state === 'run') {
     if (G.ultArmed && i === G.active) { cancelInsert(); return say('取消大招'); }

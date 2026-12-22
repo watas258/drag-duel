@@ -5,8 +5,10 @@ const LAYOUTS = {
     W: 720, H: 1280,
     ARENA: { l: 24, r: 696, t: 130, b: 1096 },                 // walls the moves bounce off
     HOME: { x: 196, y: 930 }, HERO_R: 74,                       // the hero's head: big, lower left, seen from behind
-    SLOTS: [{ x: 318, y: 336, s: 1 }, { x: 470, y: 372, s: 1 }, { x: 618, y: 452, s: 0.82 }, { x: 618, y: 452, s: 0.82 }], // enemy row, the right one farther away
-    SLOTS4: [{ x: 150, y: 318, s: 0.88 }, { x: 300, y: 344, s: 0.92 }, { x: 456, y: 376, s: 0.9 }, { x: 614, y: 452, s: 0.78 }], // four in the row
+    // the enemy row, the right one farther away. The right-most place keeps r + 40 from the arena's edge even for a
+    // 重踏, so its bar, a kit's cell on it and its name stay inside the frame.
+    SLOTS: [{ x: 318, y: 336, s: 1 }, { x: 466, y: 372, s: 1 }, { x: 592, y: 452, s: 0.82 }, { x: 592, y: 452, s: 0.82 }],
+    SLOTS4: [{ x: 140, y: 318, s: 0.88 }, { x: 288, y: 344, s: 0.92 }, { x: 436, y: 376, s: 0.9 }, { x: 584, y: 446, s: 0.8 }], // four in the row
     guest: { x: 650, y: 610 },                                // the helper on the side (node.guest)
     MID_X: 360, DEF: { l: 38, r: 682, t: 194, b: 1082 }, CURSOR_HOME: { x: 360, y: 740 },
     PANEL: { x: 30, y: 452, w: 214, row: 92 },                 // the party's status bars
@@ -25,7 +27,7 @@ const LAYOUTS = {
     ARENA: { l: 20, r: 1260, t: 84, b: 632 },
     HOME: { x: 214, y: 500 }, HERO_R: 64,
     SLOTS: [{ x: 760, y: 330, s: 1 }, { x: 930, y: 290, s: 1 }, { x: 1100, y: 370, s: 0.85 }, { x: 1100, y: 370, s: 0.85 }],
-    SLOTS4: [{ x: 690, y: 340, s: 0.92 }, { x: 850, y: 300, s: 0.95 }, { x: 1010, y: 320, s: 0.92 }, { x: 1170, y: 392, s: 0.8 }],
+    SLOTS4: [{ x: 680, y: 340, s: 0.92 }, { x: 835, y: 300, s: 0.95 }, { x: 990, y: 320, s: 0.92 }, { x: 1140, y: 392, s: 0.8 }],
     guest: { x: 1194, y: 552 },
     MID_X: 640, DEF: { l: 34, r: 1246, t: 140, b: 620 }, CURSOR_HOME: { x: 640, y: 400 },
     PANEL: { x: 22, y: 122, w: 214, row: 88 },

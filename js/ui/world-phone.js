@@ -24,13 +24,15 @@ function phLast(t) {
 function phTime(t) {
   const ps = phParts(t), last = ps[ps.length - 1], k = last ? NODES.findIndex(N => N.id === last.p.at) : -1;
   if (k < 0) return '';
-  const m = 17 * 60 + 40 + (k + 1) * 11 + (t.id.length % 5);
+  // a minute or two before that (so two threads from the same photo don't read the same), never past the clock now
+  const now = 17 * 60 + 40 + albumReal().filter(N => cleared.has(N.id)).length * 11;
+  const m = Math.min(now, 17 * 60 + 40 + (k + 1) * 11) - (t.id.length % 4);
   return String(Math.floor(m / 60) % 24).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
 }
 // A sender's little face in the group: one of us, or a neighbour (the first character of their name).
 function phFace(who) {
   if (CAST[who] || (DD.World && uiWho(who) && uiWho(who).name !== who)) return uiAvatar(who, 'xs');
-  const name = String(who).replace(/^\d+\s*/, '');
+  const name = String(who).replace(/^\d+\s*樓?\s*/, '');        // 「7 樓阿伯」 → 阿, 「302 陳太太」 → 陳
   return '<span class="ava xs grp" style="--c:#3B4449">' + uiEsc(name.slice(0, 1) || '？') + '</span>';
 }
 function phClear() { phV.timers.forEach(clearTimeout); phV.timers = []; }

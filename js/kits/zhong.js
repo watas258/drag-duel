@@ -6,6 +6,8 @@
 (() => {
   const ID = 'zhong', NEON = '#D9E04A', BRIGHT = '#fff27a', PALE = '#f2f5a8', GREY = '#e4e2da', CREAM = '#f3ead8';
   const LEDGER_MAX = 30, SETTLE_MIN = 12, TALLY_MIN = 30, ENTRY_V = 10, OPEN_V = 30, LATE_ADD = 8;
+  // 遲繳也看閃：有帳的那隻出手被閃開，帳 +4（每次出手一次）。12/22 試玩調整：原本只有隊友推條才會觸發，沒晴哥就是空的
+  const LATE_DODGE = 4;
   const AUTO_HIT = 10, AUTO_BACK = 20, AUTO_MAX = 2, NEXT_EN = 40, NEXT_ADV = 0.4, REPAY_STEP = 5;
   // 天賦盤：p1 = 一↔二，p2 = 三↔四，p3 = 五↔六（數字小的是 a）
   const PAIRS = { p1: { a: 'm1', b: 'm2' }, p2: { a: 'm3', b: 'm4' }, p3: { a: 'm5', b: 'm6' } };
@@ -43,7 +45,7 @@
     const got = led(e) - before;
     if (got > 0) {
       e.ks.zBump = performance.now();
-      if (!quiet) { sfx('zhong_click'); bookFx(e, led(e) >= LEDGER_MAX && before < LEDGER_MAX); }
+      if (!quiet) { sfx('zhong_click'); bookFx(e, led(e) >= LEDGER_MAX && before < LEDGER_MAX); if (B && B.teach) B.teach('zhong'); }
     }
     if (me.ks.tal.m5) autoCollect(me, e, B);
     return got;
@@ -75,44 +77,29 @@
     return moveFor(Math.min(Math.hypot(ptr.x - ptr.sx, ptr.y - ptr.sy), PULL_MAX)) === m.P.s2;
   }
 
-  // ---- drawing on an enemy's head (where the engine draws it; the cell itself is the engine's, foeCell) ----------
-  function headOf(e) {
+  // ---- on an enemy's head: the cell is the engine's (ui.foeCell: number, clicker, glow when full, the jump) ---------
+  function headOf(e) {                              // where that cell is now (the effects start there)
     let x = e.x, y = e.y;
     if (e.lunge) { const u = norm(G.hero.x - x, G.hero.y - y); x += u.x * 110 * e.lunge; y += u.y * 110 * e.lunge; }
     if (e.kb > 0) { const u = norm(x - G.hero.x, y - G.hero.y); x += u.x * 28 * e.kb; y += u.y * 28 * e.kb; }
     if (typeof btActLift === 'function') y -= btActLift(e) || 0;
+    if (typeof btFoeCellRect === 'function') { const C = btFoeCellRect(e, x, y); return { x, y, cx: C.x, cy: C.y, cw: C.w, ch: C.h }; }
     const bw = Math.max(88, e.r * 2), by = y - e.r * 1.08 - 22;
     return { x, y, cx: x - bw / 2 + bw + 4, cy: by - 8, cw: 40, ch: 28 };
   }
-  // the little clicker (a tally counter) over the cell
-  function clicker(x, y, s, col) {
-    ctx.save(); ctx.translate(x, y);
-    ctx.fillStyle = 'rgba(14,16,20,0.92)'; rr(-11 * s, -7 * s, 22 * s, 15 * s, 4 * s); ctx.fill();
-    ctx.lineWidth = 2; ctx.strokeStyle = col; ctx.stroke();
-    ctx.fillStyle = col; ctx.fillRect(-7 * s, -3 * s, 14 * s, 6 * s);
-    ctx.fillStyle = 'rgba(14,16,20,0.9)'; for (let i = 0; i < 3; i++) ctx.fillRect((-5 + i * 4) * s, -2 * s, 2 * s, 4 * s);
-    ctx.fillStyle = col; rr(5 * s, -12 * s, 5 * s, 5 * s, 1.5 * s); ctx.fill();
-    ctx.restore();
+  function cellOf(e) {
+    if (!e || (e.T && e.T.object)) return null;
+    const n = led(e), fullNow = n >= LEDGER_MAX;
+    if (!n) return aimingSettle() ? { text: '0', color: GREY } : null;
+    return { text: String(n), color: fullNow ? NEON : CREAM, icon: 'tally', iconColor: fullNow ? NEON : GREY,
+      glow: fullNow, glowColor: NEON, bump: e.ks.zBump || 0, bumpColor: BRIGHT };
   }
-  function drawCellExtras(e, n, now) {
-    const p = headOf(e), mx = p.cx + p.cw / 2, my = p.cy + p.ch / 2;
-    const age = (now - (e.ks.zBump || 0)) / 360;
-    ctx.save();
-    if (n >= LEDGER_MAX) {                          // full: a steady neon glow round the cell
-      const pl = 0.5 + 0.5 * Math.sin(now / 260 + (e.slot || 0));
-      rr(p.cx - 5, p.cy - 5, p.cw + 10, p.ch + 10, 11); ctx.fillStyle = hexA(NEON, 0.22 + 0.22 * pl); ctx.fill();
-    }
-    if (age < 1) {                                  // just booked: the number jumps
-      const k = age;
-      rr(p.cx - 7 * (1 - k), p.cy - 7 * (1 - k), p.cw + 14 * (1 - k), p.ch + 14 * (1 - k), 12); ctx.fillStyle = hexA(NEON, 0.55 * (1 - k)); ctx.fill();
-      const a0 = ctx.globalAlpha;
-      ctx.globalAlpha = a0 * (1 - k);
-      outlined(String(n), mx, my - 30 - 18 * FX_out(k), 26 + 10 * (1 - k), BRIGHT);
-      ctx.globalAlpha = a0;
-    }
-    if (n > 0) clicker(mx, p.cy - 12, 1, n >= LEDGER_MAX ? NEON : GREY);
-    if (aimingSettle()) outlined('預計 ' + Math.max(SETTLE_MIN, n), p.x, p.y + e.r * 0.5, 26, BRIGHT);   // on its body: clear of the HUD
-    ctx.restore();
+  // pulling long (結帳): the enemy it will land on gets the big 「預計 N」 (the engine's ui.aim); the others only show their
+  // tally in the cell on their head (12/22: a 預計 on every head read as if 結帳 hit them all)
+  function settleNote(me, mv, e, o) {
+    if (mv !== me.P.s2 || !e || e.dead || (e.T && e.T.object)) return null;
+    if (o && !o.main) return null;
+    return { text: '預計 ' + Math.max(SETTLE_MIN, led(e)), color: BRIGHT };
   }
   const FX_out = k => 1 - (1 - k) * (1 - k);
 
@@ -253,10 +240,11 @@
   DD.kits.zhong = {
     id: ID, name: '老鍾', glyph: '鍾', color: '#D9E04A', ears: 'hyena', spd: 6.1, hp: 50,
     passive: { name: '都有算', desc: '敵人打到我們的那一下，記在那隻頭上，最多 30。被打中記整下，擋下記一半，閃開不記。' },
-    basic: { name: '刺拳', color: PALE, area: 'single', anim: 'zhongJab', dmg: 8, en: 25, desc: '打一隻 8。' },
+    // 能量（12/22 試玩調整）：刺拳 25→30、結帳 35→25（結帳最少也有 12，比刺拳痛，集能量就慢一點）
+    basic: { name: '刺拳', color: PALE, area: 'single', anim: 'zhongJab', dmg: 8, en: 30, desc: '打一隻 8。' },
     s1: { name: '我處理', color: NEON, area: 'single', anim: 'zhongHook', dmg: 8, en: 30, effects: [{ type: 'taunt', on: 'main' }],
       desc: '打一下 8；那隻下一次改打她，那一下記兩倍帳。' },
-    s2: { name: '結帳', color: BRIGHT, area: 'single', anim: 'zhongSettle', dmg: SETTLE_MIN, en: 35,
+    s2: { name: '結帳', color: BRIGHT, area: 'single', anim: 'zhongSettle', dmg: SETTLE_MIN, en: 25,
       desc: '把那隻的帳打回去，最少 12，帳歸零。',
       dmgFn(A, e) {
         if (A.zBill == null) { A.zLed = led(e); A.zBill = Math.max(SETTLE_MIN, A.zLed); setLed(e, 0); }
@@ -305,7 +293,10 @@
       },
       strike(c) {                                   // 我處理 landed: this one owes her the next one
         const me = c.self, A = c.A;
-        if (A && A.kind === 'move' && c.member === me && A.m === me.P.s1 && real(c.enemy) && c.enemy.taunt && c.enemy.taunt.m === me) c.enemy.ks.zTaunt = true;
+        if (A && A.kind === 'move' && c.member === me && A.m === me.P.s1 && real(c.enemy) && c.enemy.taunt && c.enemy.taunt.m === me) {
+          c.enemy.ks.zTaunt = true;
+          if (DD.Battle.teach) DD.Battle.teach('zhong');
+        }
       },
       enemyAct(c) {
         const me = c.self, k = me.ks, e = c.enemy, S = G.actSum;
@@ -319,6 +310,10 @@
       window(c) { const me = c.self; if (me.ks.guard && me.ks.guard === c.enemy && c.member === me) showBill(me, c.enemy); },
       foeHitDone(c, B) {                            // one hit on the one in front settled: book it on that enemy
         const me = c.self, e = c.enemy;
+        if (real(e) && c.kind === 'dodge' && me.ks.tal.m4 && led(e) > 0 && me.ks.lateAt !== me.ks.act) {   // 遲繳: dodged
+          me.ks.lateAt = me.ks.act;
+          book(me, e, LATE_DODGE, B);
+        }
         if (!real(e) || c.kind === 'dodge') return;
         let n = Math.max(0, (c.total || 0) - (c.shielded || 0));
         if (k2Drawn(me, e)) n *= 2;
@@ -353,13 +348,8 @@
       },
     },
     ui: {
-      foeCell(e) {
-        if (!e || (e.T && e.T.object)) return null;
-        const n = led(e);
-        try { drawCellExtras(e, n, performance.now()); } catch (err) { /* a drawing never stops the fight */ }
-        if (!n) return aimingSettle() ? { text: '0', color: GREY, icon: 'tally' } : null;
-        return { text: String(n), color: n >= LEDGER_MAX ? NEON : CREAM, icon: 'tally' };
-      },
+      foeCell(e) { return cellOf(e); },
+      aim(m, mv, e, o) { return settleNote(m, mv, e, o); },
     },
     // 1-2: she fights on her own by the freezers (node.guest = 'zhong'); K3 can give her a fuller script in DD.data.guests.zhong
     guest: { spd: 4.4, dmg: 14, name: '刺拳' },

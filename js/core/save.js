@@ -83,7 +83,8 @@ DD.Profile = (() => {
 // ---- M1 additions (add-only): levels, breakthroughs, talent points, bond --------------------------
 //   Levels 1–40. Food gives exp; at 10 / 20 / 30 a breakthrough (materials) raises the cap.
 //   Talent points: Lv 1, 5, 15, 25 give one each (4); old photos buy two more (1 photo, then 2). At most 6.
-//   Bond: +1 for everyone who went out (team + 阿拾 on anchor) each time a photo is won; five stages.
+//   Bond: +1 for everyone who went out (the fighters + 阿拾 on the anchor) the first time a photo develops
+//   (replays add none); five stages.
 (() => {
   const P = DD.Profile;
   const CAPS = [10, 20, 30, 40];
@@ -212,11 +213,17 @@ DD.Profile = (() => {
     S.flags.m1Met = 1;
     if (DD.Save.get('profile', null)) DD.Save.set('profile', S);   // nothing stored yet: nothing to fix on disk
   })();
-  // a won photo: everyone who went out gets +1 bond. The ids go into the report as report.bondUp (for the result screen).
+  // a photo developed for the first time: everyone who went out gets +1 bond (阿拾 on the anchor too).
+  //   A replay (report.fresh false) adds none, so replaying the easiest photo can't pile it up.
+  //   Who went out: report.out (the members who really fought, then 阿拾 on the anchor; flow.js endGame). It is taken
+  //   before the photo's newcomers join, so someone who joins on this win (老鍾 on c1-2) gets nothing for it.
+  //   The ids go into the report as report.bondUp (for the result screen; empty on a replay).
   DD.bus.on('node:end', r => {
     if (!r || !r.won) return;
-    const N = r.node || {}, ids = P.wentOut(N);
-    const up = ids.filter(id => DD.data.meta[id] && P.owned(id));
+    r.bondUp = [];
+    if (!r.fresh) return;
+    const ids = Array.isArray(r.out) && r.out.length ? r.out : P.wentOut(r.node || {});
+    const up = [...new Set(ids)].filter(id => DD.data.meta[id] && P.owned(id));
     up.forEach(id => { P.char(id).bond = (P.char(id).bond || 0) + 1; });
     if (up.length) P.save();
     r.bondUp = up;

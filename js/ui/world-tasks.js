@@ -1,5 +1,5 @@
 'use strict';
-// ---- tasks (S06): the main quest, and three notes on the board downstairs (new ones every morning at six) -------
+// ---- tasks (S06): the main quest, and three notes on the board at the street corner (new ones every morning at six)
 //   Saved in DD.Profile.get().tasks = { day, picks: [ids], prog: { id: n }, claimed: [ids], bonus }
 const tkEl = ui$('tasks');
 let tkTab = 'board';
@@ -16,13 +16,26 @@ function tkState() {
     DD.Profile.save();
   }
   T.prog = T.prog || {}; T.claimed = T.claimed || [];
+  // The board opens after 1-2. Whatever an older save counted before that is wiped once, the moment it opens:
+  // the notes start at zero, so there is something to go out and do.
+  if (typeof uiFeat === 'function' && uiFeat('board') && !DD.Profile.flag('m2BoardOpen')) {
+    T.prog = {}; T.claimed = []; T.bonus = false;
+    DD.Profile.flag('m2BoardOpen', 1);
+  }
   return T;
 }
+// Notes only count while the board is up. A fight counts if the board was already up when it began
+// (so 1-2 itself, the fight that opens the board, doesn't fill the first notes in).
+let tkFightLive = null;
+DD.bus.on('battle:start', () => { tkFightLive = typeof uiFeat === 'function' ? uiFeat('board') : true; });
+DD.bus.on('state', e => { if (e && e.to === 'hub') tkFightLive = null; });
+const tkCounting = () => (typeof uiFeat !== 'function' ? true
+  : tkFightLive !== null && G && G.run && G.state !== 'hub' ? tkFightLive : uiFeat('board'));
 const tkDef = id => DD.World.tasks.find(t => t.id === id);
 const tkProg = (T, t) => Math.min(t.cond.n, T.prog[t.id] || 0);
 // Something happened: every active note that counts it moves on.
 function tasksBump(kind, n, extra) {
-  if (!n) return;
+  if (!n || !tkCounting()) return;
   const T = tkState();
   let moved = false;
   for (const id of T.picks) {
@@ -79,10 +92,10 @@ function tkGo(id) {                              // close the list, open the alb
   setTimeout(() => { if (DD.UI.isOpen('album')) openNode(N); }, 160);
 }
 function tkBoard() {
-  if (typeof uiFeat === 'function' && !uiFeat('board')) return '<p class="tkTop cap"><span>河邊大樓　一樓信箱旁邊</span></p><p class="tkEmpty body-s">上面還沒有便條。等住戶認得你們了，才會有人來貼。</p>';
+  if (typeof uiFeat === 'function' && !uiFeat('board')) return '<p class="tkTop cap"><span>街角的委託板　舊鐘錶行旁邊</span></p><p class="tkEmpty body-s">上面還沒有便條。等住戶認得你們了，才會有人來貼。</p>';
   const T = tkState();
   const all = T.picks.length && T.picks.every(id => T.claimed.includes(id));
-  return '<p class="tkTop cap"><span>河邊大樓　一樓信箱旁邊</span><span>每天早上六點換新的</span></p><div class="tkNotes">' + T.picks.map(id => {
+  return '<p class="tkTop cap"><span>街角的委託板　舊鐘錶行旁邊</span><span>每天早上六點換新的</span></p><div class="tkNotes">' + T.picks.map(id => {
     const t = tkDef(id); if (!t) return '';
     const p = tkProg(T, t), ok = p >= t.cond.n, got = T.claimed.includes(id);
     const gift = Object.entries(t.gift).map(([k, n]) => '<span class="rwItem" title="' + uiEsc(uiItemName(k)) + '">' + uiItemIcon(k) + '<b class="num">×' + n + '</b></span>').join('');
@@ -122,6 +135,9 @@ function tkClaim(id) {
   DD.Profile.save();
   setTimeout(() => { if (DD.UI.isOpen('tasks')) { const st = ui$('tasksBody').scrollTop; tkRender(); ui$('tasksBody').scrollTop = st; } }, 650);
 }
-uiScreen('tasks', tkEl, { open(o) { tkTab = o.tab || (typeof uiFeat === 'function' ? (uiFeat('board') ? 'board' : 'main') : 'board'); tkRender(); DD.sfx('ui_open'); } });
+uiScreen('tasks', tkEl, { open(o) {
+  tkTab = o.tab || (typeof uiFeat === 'function' ? (uiFeat('board') ? 'board' : 'main') : 'board'); tkRender(); DD.sfx('ui_open');
+  if (uiFeat('board') && (tkTab === 'board' || LAND)) tutOver('tasks', 'board');   // the first time the board has notes on it
+} });
 ui$('tasksBack').innerHTML = uiIcon('back');
 uiOn('tasksBack', () => DD.UI.close('tasks'), 'ui_back');

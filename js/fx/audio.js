@@ -2,6 +2,9 @@
 DD.audio = (() => {
   let ctx, master, noise, muted = false, volume = .8, current = null;
   const voices = [], last = new Map(), beds = new Map();
+  // Three buses under the master: music (the short pieces), sfx (everything else), ambience (the rain / lobby bed).
+  const busLevel = {music:1,sfx:1,ambience:1}, busNode = {};
+  const MUSIC = new Set(['victory','defeat','photo_develop','level_up','reward']);
   const random = (a,b) => a + Math.random() * (b-a);
   const clamp = (x,a,b,d) => Number.isFinite(x) ? Math.max(a,Math.min(b,x)) : d;
   const safe = fn => (...args) => { try { fn(...args); } catch {} };
@@ -21,6 +24,12 @@ DD.audio = (() => {
       for (let i=0;i<samples.length;i++) samples[i] = random(-1,1);
       master = out;
       ctx = c;
+      for (const k of Object.keys(busLevel)) {
+        const b = c.createGain();
+        b.gain.value = busLevel[k];
+        b.connect(out);
+        busNode[k] = b;
+      }
     }
     if (ctx.state !== 'running') Promise.resolve(ctx.resume()).catch(()=>{});
   });
@@ -30,15 +39,15 @@ DD.audio = (() => {
 
   // One voice owns all its layers, including notes scheduled for later.
   function voice(opts = {}) {
-    const bus = ctx.createGain(), sources = new Set();
+    const bus = ctx.createGain(), sources = new Set(), dest = busNode[opts.bus] || busNode.sfx || master;
     const pitch = clamp(opts.pitch,.01,100,1)*random(.97,1.03);
     bus.gain.value = clamp(opts.vol,0,1,1)*random(.92,1.08);
     if (opts.pan && ctx.createStereoPanner) {
       const p = ctx.createStereoPanner();
       p.pan.value = clamp(opts.pan,-1,1,0);
       bus.connect(p);
-      p.connect(master);
-    } else bus.connect(master);
+      p.connect(dest);
+    } else bus.connect(dest);
     const v = {bus,sources,time:ctx.currentTime};
     function dispose() {
       bus.disconnect();
@@ -161,13 +170,13 @@ DD.audio = (() => {
     if (now-last.get(name)<40) return;
     last.set(name,now);
     if (voices.length>=24) voices[0].stop();
-    const v = voice(opts || {});
+    const v = voice(Object.assign({bus:MUSIC.has(name) ? 'music' : 'sfx'},opts || {}));
     voices.push(v);
     try { effects[name](v); } catch { v.stop(); }
   });
 
   function bed(name) {
-    const v = voice(), rain = name==='amb_rain';
+    const v = voice({bus:'ambience'}), rain = name==='amb_rain';
     const mix = v.bus.gain;
     v.level = mix.value;
     mix.value = 0;
@@ -241,6 +250,12 @@ DD.audio = (() => {
   return {
     unlock,play,ambience,
     setVolume:safe(x=>{ volume=clamp(x,0,1,volume); update(); }),
+    // setBus('music'|'sfx'|'ambience', 0..1): each bus's own level under the master (kept until the sound starts)
+    setBus:safe((name,x)=>{
+      if (!Object.prototype.hasOwnProperty.call(busLevel,name)) return;
+      busLevel[name] = clamp(x,0,1,busLevel[name]);
+      if (ctx && busNode[name]) busNode[name].gain.setTargetAtTime(busLevel[name],ctx.currentTime,.02);
+    }),
     mute:safe(x=>{ muted=!!x; update(); }),
     names:()=>Object.keys(effects).concat(ambient)
   };

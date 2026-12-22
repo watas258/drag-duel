@@ -74,26 +74,35 @@ function btTeamIds() {
   let ids = [];
   try { ids = (DD.Profile && DD.Profile.team ? DD.Profile.team() : []) || []; } catch (err) { ids = []; }
   ids = ids.filter((id, i) => btHas(id) && btOwns(id) && ids.indexOf(id) === i).slice(0, 3);
-  if (!ids.length) ids = ['ashi', 'mi', 'qing'].filter(btHas);
+  if (!ids.length) ids = ['ashi', 'mi', 'qing'].filter(id => btHas(id) && btOwns(id)).slice(0, 3);
+  if (!ids.length) ids = ['ashi'].filter(btHas);
   if (!ids.length) ids = PARTY.map(p => p.id);
   return ids;
 }
-// node.party fixes the team for that fight (the prologue); otherwise the team the player picked.
+// node.party fixes the team for that fight (the prologue: p-1 只有阿拾, p-2 只有蜜姊, p-3 三人); otherwise the team the
+// player picked, as saved (a new save has only 阿拾: one person fights, that is fine).
 function btBattleIds(N) {
   const fixed = N && Array.isArray(N.party) ? N.party.filter(btHas).slice(0, 3) : null;
   return fixed && fixed.length ? fixed : btTeamIds();
+}
+// Dev jumps only (proto.node): fill the team up to three with the chapter-one fighters, joined or not.
+const BT_FILL = ['ashi', 'mi', 'qing', 'zhong'];
+function btFillTeam(ids) {
+  for (const id of BT_FILL) if (ids.length < 3 && !ids.includes(id) && btHas(id)) ids.push(id);
+  return ids;
 }
 function btAnchorId(ids) {
   let a = null;
   try { a = DD.Profile && DD.Profile.anchor ? DD.Profile.anchor() : null; } catch (err) { a = null; }
   return a === 'ashi' && btHas(a) && btOwns(a) && !ids.includes(a) ? a : null;
 }
-// The present-day screen shows three people: the team, then others who joined (so the hub never runs short).
+// Between fights G.party holds the team, then others who joined, up to three; nobody the story has not met yet.
 function btHubParty() {
-  const ids = btTeamIds().slice();
-  const add = id => { if (ids.length < 3 && !ids.includes(id) && btHas(id)) ids.push(id); };
-  Object.keys(DD.kits).filter(btOwns).forEach(add);
-  ['ashi', 'mi', 'qing', 'zhong'].concat(PARTY.map(p => p.id)).forEach(add);
+  const ids = btTeamIds().filter(btOwns);
+  const add = id => { if (ids.length < 3 && !ids.includes(id) && btHas(id) && btOwns(id)) ids.push(id); };
+  BT_FILL.forEach(add);
+  Object.keys(DD.kits).forEach(add);
+  if (!ids.length) ids.push(btHas('ashi') ? 'ashi' : PARTY[0].id);
   return ids.map(id => btMember(id));
 }
 function btWaves(N) { return (N && DD.data.waves && DD.data.waves[N.id]) || (N && N.waves) || null; }
@@ -135,6 +144,31 @@ function btFoeHook(e, name, ...args) {
 }
 function btFoesHook(name, ...args) { for (const e of G.enemies.slice()) if (!e.dead) btFoeHook(e, name, ...args); }
 
+// ==== teaching cards that the fight itself brings up (tutorial.js: TUT[k]) ==============================================
+// A kit or the engine calls B.teach(k) the first time something happens (被補 heal, 蜜姊掉血集能量 mi, 晴哥大招 pushbar,
+// 小夜燈 lamp, 第一次流血 bleed, 老鍾 zhong). It is always announced on the bus as 'tut' { k }; the card itself waits for
+// a quiet moment (the bars running, nobody acting) and shows once per save, only on a real run (proto.node / proto.fight
+// jumps are left alone) and only while the player has not turned the later cards off.
+const btTutQ = [];
+function btTeach(k) {
+  if (!k) return;
+  btEmit('tut', { k });
+  if (typeof tut === 'undefined' || !tut || !tut.later || (tut.seen && tut.seen[k]) || btTutQ.includes(k)) return;
+  if (typeof TUT !== 'undefined' && TUT && !TUT[k]) return;      // no card written for it (yet)
+  btTutQ.push(k);
+}
+function btTeachTick() {
+  if (!btTutQ.length || !G || !G.battle || G.state !== 'run' || G.act || G.def || G.ult || G.ultArmed || paused) return false;
+  if (G.run && G.run.test) { btTutQ.length = 0; return false; }
+  const k = btTutQ.shift();
+  if (typeof tut === 'undefined' || !tut || !tut.later || (tut.seen && tut.seen[k])) return false;
+  if (typeof tutMark === 'function') tutMark(k); else if (tut.seen) tut.seen[k] = true;
+  if (DD.UI.has('tutorial')) DD.UI.open('tutorial', { k, later: true });
+  else if (typeof tutShow === 'function') tutShow(k);
+  else return false;
+  return true;
+}
+
 // ==== little numbers and words (基本設定 第五節「跳字」) ==========================================================
 // at: 'foe' over an enemy (the same enemy's numbers come 0.25 s apart), 'front' over the one in front (three at most),
 //     'row' on a member's status bar (the same row and colour within a moment add up), anything else: where x, y say.
@@ -168,7 +202,10 @@ function btRowPop(m, n, color, icons) {
 function btTickPops(dt) {
   G.clock = (G.clock || 0) + dt;
   if (!G.pops) return;
+  // a pull has started: the words by the one in front (「X 出手」) make way for the move's name at the same place
+  const pulling = typeof ptr !== 'undefined' && ptr && ptr.mode === 'aim' && G.state === 'aim';
   for (const p of G.pops) {
+    if (pulling && p.at === 'front' && p.life > 0.12) p.life = 0.12;
     if (p.delay > 0) { p.delay -= dt; continue; }
     p.life -= dt; p.oy = (p.oy || 0) - p.rise * dt;
   }
@@ -197,12 +234,17 @@ function btAddStatus(u, kind, o) {
   if (!D || !u || u.dead || u.anchored || (u.T && u.T.noStatus)) return false;
   const side = btSide(u);
   const c = { target: u, side, kind, o, block: false, redirect: null };
-  if (side === 'us' && !btStatus(u, kind)) btHook('statusIn', c);   // a kit can stop it, or take it on someone else
+  // A third bad status does not stick: check that first, so a kit's 「擋下」 (晴哥's check-up, 老鍾's 我處理) is not
+  // used up on one that would not have stuck anyway. More turns on a bleed or burn already there do land, so the
+  // kits hear those too (each is a bad status coming in).
+  const capped = () => side === 'us' && D.bad !== false && !btStatus(u, kind) && btBadCount(u) >= BT_BAD_MAX;
+  if (capped()) return false;
+  if (side === 'us') btHook('statusIn', c);   // a kit can stop it, or take it on someone else
   if (c.block) return false;
   if (c.redirect && c.redirect !== u) { const r = c.redirect; return btAddStatus(r, kind, Object.assign({}, o, { redirected: true })); }
   let s = btStatus(u, kind);
   if (!s) {
-    if (side === 'us' && D.bad !== false && btBadCount(u) >= BT_BAD_MAX) return false;   // a third one does not stick
+    if (capped()) return false;
     s = { kind, turns: 0, v: 0, src: null };
     u.st.push(s);
     u.st.sort((a, b) => btOrder(a.kind) - btOrder(b.kind));
@@ -213,6 +255,7 @@ function btAddStatus(u, kind, o) {
   else if (!D.tick && o.v != null) s.v = Math.max(s.v || 0, o.v);
   s.src = o.src || s.src;
   const v = D.tick ? s.turns : s.v;
+  if (side === 'us' && kind === 'bleed') btTeach('bleed');   // the first time one of us bleeds
   btEmit('status', { target: u, side, kind, op: 'add', v });
   btHook('status', { target: u, side, kind, op: 'add', v });
   return true;
@@ -251,17 +294,39 @@ function btAddShield(n, from) {
   if (from) G.shieldFrom = from;
   G.shieldFlash = 0.6;
   btEmit('shield', { amount: got, total: G.shield, from: from || null });
-  btHook('shield', { amount: got, total: G.shield, from: from || null });
-  if (got > 0) {                                 // on the giver's status bar (or by the shield line when it came from elsewhere)
-    if (from && G.party.includes(from)) btPop({ at: 'row', m: from, text: '護盾 +' + got, color: '#b9d4e8', size: 26, rise: 24 });
-    else btPop({ text: '護盾 +' + got, x: PANEL.x + PANEL.w + 70, y: PANEL.y - 20, color: '#b9d4e8', size: 26, layer: 'panel', rise: 20 });
+  btHook('shield', { amount: got, total: G.shield, from: from || null });   // a kit may take its share back out (removeShield)
+  const net = Math.max(0, Math.min(got, G.shield - before));
+  if (net > 0) {                                 // on the giver's status bar (or by the shield line when it came from elsewhere)
+    if (from && G.party.includes(from)) btPop({ at: 'row', m: from, text: '護盾 +' + net, color: '#b9d4e8', size: 26, rise: 24 });
+    else btPop({ text: '護盾 +' + net, x: PANEL.x + PANEL.w + 70, y: PANEL.y - 20, color: '#b9d4e8', size: 26, layer: 'panel', rise: 20 });
   }
   return got;
 }
+// Take shield out of the team's pool (null: all of it). o: { by (who took it), quiet }. Returns how much came out.
+function btRemoveShield(n, o) {
+  o = o || {};
+  const take = Math.max(0, Math.min(G.shield, n == null ? G.shield : Math.round(n || 0)));
+  if (!take) return 0;
+  G.shield -= take; G.shieldFlash = 0.4;
+  if (!G.shield) G.shieldFrom = null;
+  btEmit('shield:remove', { amount: take, total: G.shield, by: o.by || null });   // not a hit: no shield-break effect
+  return take;
+}
+// The team's shield skips this member (蜜姊 不准補我): kit.noShield(m) or m.noShield.
+function btSkipsShield(m) {
+  if (!m) return false;
+  if (m.P && typeof m.P.noShield === 'function') return !!btCall(m.P.noShield, m, DD.Battle);
+  return !!m.noShield;
+}
+// Healing. Every heal asks the kits first (healIn: even at full hp, before anything changes): a hook may set c.amount,
+// or c.cancel = true to turn it down (蜜姊 不准補我 throws it at an enemy instead). c.between: the heal between waves.
 function btHeal(m, n, o) {
   o = o || {};
   if (!m || m.dead || m.anchored || !(n > 0)) return 0;
-  const got = Math.min(Math.round(n), m.maxHp - m.hp);
+  const c = btHook('healIn', { target: m, amount: Math.round(n), from: o.from || null, tag: o.tag || null, cancel: false,
+    between: G.state === 'clear', full: m.hp >= m.maxHp });
+  if (c.cancel || !(c.amount > 0)) return 0;
+  const got = Math.min(Math.round(c.amount), m.maxHp - m.hp);
   if (got <= 0) return 0;
   m.hp += got; syncHp();
   m.hpFlash = 0.5;
@@ -272,13 +337,17 @@ function btHeal(m, n, o) {
   return got;
 }
 // HP a move takes from our own side (蜜姊 還給你, 晴哥 扎一針…): no shield, no damage cut, never below 1.
+// o: { silent, tag, transfer }. transfer: true (or tag '搬血') marks hp that only moves between us (齊叔 搬血): the hurt
+// hook gets it, so a kit can leave it out (晴哥's record does).
 function btCost(m, n, o) {
+  o = o || {};
   if (!m || m.dead || m.anchored || !(n > 0)) return 0;
   const lost = Math.max(0, Math.min(Math.round(n), m.hp - 1));
   if (!lost) return 0;
   m.hp -= lost; syncHp();
-  if (!(o && o.silent)) btRowPop(m, -lost, '#ff9b8b');
-  btHook('hurt', { target: m, amount: lost, source: 'cost' });
+  if (!o.silent) btRowPop(m, -lost, '#ff9b8b');
+  const transfer = !!(o.transfer || o.tag === '搬血');
+  btHook('hurt', { target: m, amount: lost, source: 'cost', tag: o.tag || (transfer ? '搬血' : null), transfer, from: o.from || null });
   return lost;
 }
 function btEnergy(m, n, o) {
@@ -287,6 +356,7 @@ function btEnergy(m, n, o) {
   const k = Math.max(0, Math.round(c.amount || 0)), before = m.en;
   m.en = Math.min(ENERGY_MAX, m.en + k);
   if (m.en > before) m.enFlash = 0.4;
+  if (before < ENERGY_MAX && m.en >= ENERGY_MAX) btHook('ultReady', { member: m });   // the ultimate just came up
   return m.en - before;
 }
 function btAddNext(m, pct, tag) {
@@ -351,8 +421,11 @@ function btHurt(m, base, o) {
   o = o || {};
   if (!m || m.dead || m.anchored || !(base > 0)) return { n: 0, shield: 0, lost: 0, plus: 0, minus: 0 };
   const c = btFoeDmg(m, base, o);
-  const sh = Math.min(G.shield, c.n);                            // 5. the shield first, then hp
-  if (sh) { G.shield -= sh; G.shieldFlash = 0.4; btEmit('shield:spend', { amount: sh, total: G.shield }); }
+  const sh = btSkipsShield(m) ? 0 : Math.min(G.shield, c.n);     // 5. the shield first, then hp (unless the shield skips this one)
+  if (sh) {
+    G.shield -= sh; G.shieldFlash = 0.4;
+    btEmit('shield:spend', { amount: sh, total: G.shield, target: m, enemy: o.enemy || null, kind: o.kind || 'hit' });
+  }
   const lost = Math.min(m.hp, c.n - sh);
   m.hp -= lost; G.stats.taken += lost; syncHp();
   if (lost > 0) m.hpFlash = 0.35;
@@ -367,7 +440,7 @@ function btHurt(m, base, o) {
 // What a hit would take from the one in front, after the shield (for the numbers in the circles). Changes nothing.
 function btPreview(m, base, o) {
   const c = btFoeDmg(m, base, o);
-  const left = Math.max(0, c.n - G.shield);
+  const left = Math.max(0, c.n - (btSkipsShield(m) ? 0 : G.shield));
   return { n: left, lethal: left >= m.hp };
 }
 function btDown(m) {
@@ -407,7 +480,14 @@ function btHitFoe(e, base, o) {
   }
   const n = Math.max(1, Math.round(d));
   let sh = 0;
-  if (e.shield > 0 && !o.pierce) { sh = Math.min(e.shield, n); e.shield -= sh; }
+  if (e.shield > 0 && !o.pierce) {
+    sh = Math.min(e.shield, n); e.shield -= sh;
+    if (e.shield <= 0) {                         // the shell broke: it shatters (render: btDrawShellBreaks), a word and a crack
+      e.shield = 0; e.shellBreak = performance.now();
+      if (!o.quiet) btPop({ at: 'foe', e, text: '殼破了', color: '#e6f2fa', size: 30, dx: 0 });
+      try { DD.sfx('guard_break'); } catch (err) { /* no sound library */ }
+    }
+  }
   const dealt = Math.min(n - sh, e.hp);
   e.hp -= dealt; e.flash = 0.12;
   G.stats.dmg += dealt;
@@ -526,6 +606,8 @@ DD.Battle = {
   shadow: e => { if (e && !e.dead) e.shadow = true; },
   // team
   addShield: (n, from) => btAddShield(n, from),
+  removeShield: (n, o) => btRemoveShield(n, o),
+  skipsShield: m => btSkipsShield(m),
   energy: (m, n, o) => btEnergy(m, n, o),
   addNext: (m, pct, tag) => btAddNext(m, pct, tag),
   // the bar
@@ -539,5 +621,6 @@ DD.Battle = {
   pop: (text, x, y, color, size) => btPop({ text, x, y, color, size: size || 30 }),
   popOn: (u, text, color, size) => (u && u.T ? btPop({ at: 'foe', e: u, text, color, size: size || 30 }) : btPop({ at: 'row', m: u, text, color, size: size || 26, rise: 24 })),
   banner: (text, sub) => banner(text, sub),
+  teach: k => btTeach(k),
   waveDone: () => waveDone(),
 };

@@ -3,6 +3,14 @@
 //   report (contract §4): { won, node, nodeId, fresh, waves, wavesCleared, stats, standing, rewards, bondUp? }
 const resEl = ui$('end');
 let resRep = null;
+// Who joins with this photo: the node's unlock list, and whoever's meta says they join here (joinAt; save.js adds them).
+function resJoiners(N) {
+  const ids = (N.unlock || []).slice();
+  for (const m of Object.values(DD.data.meta || {})) if (m.joinAt === N.id && !ids.includes(m.id)) ids.push(m.id);
+  return ids;
+}
+// In the roster but can't go out yet (齊叔: no battle kit / 「下一章開放」).
+const resNotYet = id => { const m = DD.data.meta && DD.data.meta[id]; return !!m && (m.fight !== true || !(DD.kits && DD.kits[id])); };
 uiScreen('result', resEl, {
   open(r) {
     resRep = r;
@@ -30,13 +38,21 @@ uiScreen('result', resEl, {
       (rw.exp ? '<span class="rwExp">經驗 <b class="num">+' + rw.exp + '</b></span>' : '') + '</div>';
     // the bond and who joined share one line, so the result fits without scrolling
     const bond = won && r.bondUp && r.bondUp.length ? '<span>交情　' + r.bondUp.map(id => '<b>' + uiEsc(uiWho(id).name) + '</b><em>＋1</em>').join('') + '</span>' : '';
-    const join = won && r.fresh && N.unlock ? N.unlock.map(id => '<span class="resJoin">' + uiEsc(uiWho(id).name) + '加入了隊伍</span>').join('') : '';
-    if (bond || join) got += '<p class="resBond">' + bond + join + '</p>';
+    const join = won && r.fresh ? resJoiners(N).map(id => '<span class="resJoin">' + uiEsc(uiWho(id).name) + '加入了隊伍' +
+      (resNotYet(id) ? '<em>還不能上場</em>' : '') + '</span>').join('') : '';
+    if (bond) got += '<p class="resBond">' + bond + '</p>';
+    // who went up a level with this fight's exp (the levels as the fight began, against now)
+    const ups = won ? resLevelUps(r) : [];
+    if (ups.length) got += '<p class="resBond resLv"><span class="k">升級</span>' + ups.map(([id, a, b]) => '<span class="lvUp"><b>' + uiEsc(uiWho(id).name) + '</b>' +
+      '<i class="num">Lv ' + a + '</i><em>→</em><i class="num hi">' + b + '</i></span>').join('') + '</p>';
+    if (join) got += '<p class="resBond">' + join + '</p>';
     if (!won) got += '<p class="resBond">清掉 <b class="num">' + r.wavesCleared + '／' + r.waves + '</b> 波。再試一次會跳過開頭的劇情。</p>';
     ui$('resGot').innerHTML = got;
+    // three lines under the items (交情 · 升級 · 加入): a tighter layout, so 戰鬥紀錄 and the buttons still fit
+    resEl.classList.toggle('dense', [bond, ups.length, join].filter(Boolean).length >= 3);
     // the fight, folded
     const s = r.stats || {};
-    ui$('endStats').innerHTML = [['閃開／擋下／被打中', s.dodge + '／' + s.block + '／' + s.hit], ['晚一拍', (s.missed || 0) + ' 次'], ['大招', (s.ults || 0) + ' 次'],
+    ui$('endStats').innerHTML = [['閃開／擋下／被打中', s.dodge + '／' + s.block + '／' + s.hit], ['錯過出手', (s.missed || 0) + ' 次'], ['大招', (s.ults || 0) + ' 次'],
       ['連到的進場技', (s.links || 0) + ' 個'], ['打出去的傷害', (s.dmg || 0) + ' 點'], ['還站著', (r.standing || []).join('、') || '沒有']]
       .map(([a, b]) => '<li><span>' + a + '</span><b>' + uiEsc(b) + '</b></li>').join('') +
       '<li class="rsHead"><span>戰鬥紀錄</span><b>收起　›</b></li>';
@@ -50,10 +66,26 @@ uiScreen('result', resEl, {
     team.style.display = !won && !N.party && DD.UI.has('team') ? '' : 'none';
     hub.textContent = won ? '回據點' : '回相簿';
     resEl.querySelector('.resSide').scrollTop = 0;
-    if (won) { DD.sfx('photo_develop'); if (items.length) setTimeout(() => DD.sfx('reward'), 1500); }
-    else DD.sfx('ui_close');
+    if (won) {
+      DD.sfx('photo_develop');
+      if (items.length) setTimeout(() => DD.sfx('reward'), 1500);
+      if (ups.length) setTimeout(() => { if (DD.UI.isOpen('result')) DD.sfx('level_up'); }, items.length ? 2300 : 1600);
+    } else DD.sfx('ui_close');
+    // a first win left by 回據點 or 再打一次 still develops in front of the player, the next time the album opens
+    if (won && r.fresh && typeof album !== 'undefined') album.devPend = r.nodeId;
   },
 });
+// Levels as each fight begins, so the result can say who went up (save.js levels them up when the exp comes in).
+const resLvAt = {};
+DD.bus.on('battle:start', () => {
+  const C = (DD.Profile.get() || {}).chars || {};
+  for (const k of Object.keys(resLvAt)) delete resLvAt[k];
+  for (const id of Object.keys(C)) if (C[id] && C[id].owned) resLvAt[id] = C[id].lv || 1;
+});
+function resLevelUps(r) {
+  const ids = (r.out && r.out.length ? r.out : Object.keys(resLvAt)).filter(id => resLvAt[id] != null);
+  return ids.map(id => [id, resLvAt[id], DD.Profile.char(id).lv || 1]).filter(([, a, b]) => b > a);
+}
 function resLog(on) {                            // the log opens in place, over the result (a drawer), not below it
   ui$('endStats').classList.toggle('on', on);
   ui$('resLogBtn').textContent = on ? '戰鬥紀錄　‹' : '戰鬥紀錄　›';

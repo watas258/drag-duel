@@ -12,6 +12,24 @@ FX.act = FX.act || {};          // 招式特效註冊表：FX.act[style] = { dra
 FX.cue = FX.cue || {};          // 時間軸指令：FX.cue[name] = (p, S) => {}
 FX.presets = FX.presets || {};  // FX.preset(name, x, y, opts) 用的配方
 FX.statusFx = FX.statusFx || {};// 狀態事件的預設特效，可以被 kit 覆蓋
+// ---- 安全網：ellipse 的半徑是負的就當 0（原生會丟 IndexSizeError，整格畫面停掉）。integration_todo 第 15 條。
+// 不出聲（測試會把 warning 當錯）；第一次發生的呼叫位置記在 FX.badEllipse，次數在 FX.badEllipseN，方便找源頭。
+// render/prim.js（載入在前）已經全域修補 ellipse／arc 的負半徑（__ddSafeR）；有它就不再包一層。
+(() => {
+  const C2 = window.CanvasRenderingContext2D && CanvasRenderingContext2D.prototype;
+  if (!C2 || !C2.ellipse || C2.ellipse.ddSafe || C2.__ddSafeR) return;
+  const raw = C2.ellipse;
+  const safe = function (x, y, rx, ry, rot, a0, a1, ccw) {
+    if (rx < 0 || ry < 0) {
+      FX.badEllipseN = (FX.badEllipseN || 0) + 1;
+      if (!FX.badEllipse) FX.badEllipse = { rx, ry, stack: String(new Error().stack || '') };
+      rx = rx < 0 ? 0 : rx; ry = ry < 0 ? 0 : ry;
+    }
+    return raw.call(this, x, y, rx, ry, rot, a0, a1, ccw);
+  };
+  safe.ddSafe = true;
+  C2.ellipse = safe;
+})();
 FX.q = 1;
 const TAU = Math.PI * 2;
 const cl01 = v => (v < 0 ? 0 : v > 1 ? 1 : v);
@@ -143,6 +161,20 @@ function buildTextures() {
     g.fillStyle = r; g.fillRect(0, 0, s, s);
   });
   T.halftone = mk(14, 0, (g, s) => { g.fillStyle = 'rgba(255,255,255,0.9)'; g.beginPath(); g.arc(s / 2, s / 2, s * 0.22, 0, TAU); g.fill(); });
+  // a scrap of paper with one torn edge (white: tint() colours it)
+  T.scrap = mk(32, 24, (g, w, h) => {
+    g.fillStyle = '#fff'; g.beginPath(); g.moveTo(2, 3); g.lineTo(w - 3, 1);
+    for (let i = 0; i <= 5; i++) g.lineTo(w - 2 - (i % 2) * 3, 1 + (h - 3) * i / 5);
+    g.lineTo(3, h - 2); g.lineTo(1, h * 0.5); g.closePath(); g.fill();
+  });
+  // a curl of receipt paper: cream, three printed lines, a torn end (drawn as it is, never tinted)
+  T.receipt = mk(20, 64, (g, w, h) => {
+    g.fillStyle = '#efe8d6'; g.beginPath(); g.moveTo(1, 0); g.lineTo(w - 1, 0);
+    for (let i = 0; i <= 4; i++) g.lineTo(w - 1 - (i % 2) * 3, h * 0.88 + (i % 2) * 6);
+    g.lineTo(1, h - 2); g.closePath(); g.fill();
+    g.fillStyle = 'rgba(60,52,44,0.55)';
+    for (const [y, l] of [[10, 0.7], [18, 0.5], [26, 0.8], [38, 0.4]]) g.fillRect(4, y, (w - 8) * l, 2);
+  });
   T.grain = mk(96, 0, (g, s) => {
     const d = g.createImageData(s, s);
     for (let i = 0; i < d.data.length; i += 4) { d.data[i] = d.data[i + 1] = d.data[i + 2] = 255; d.data[i + 3] = Math.random() < 0.5 ? Math.random() * 40 : 0; }
@@ -244,6 +276,7 @@ FX.level = { dim: 0, desat: 0, dimAll: 0, bars: 0, vig: 0 };
 FX.ring = function (x, y, r0, r1, o) {             // a shock wave: bright rim, (optionally) a dark band inside it
   o = o || {};
   if (SW.length > 24) SW.shift();
+  if (FX._hitCap > 0 && !o.free) { r1 = Math.min(r1, FX._hitCap * 2); r0 = Math.min(r0, r1 * 0.5); }   // a move's blow: rings stay near the target
   SW.push({ x, y, r0, r1, t: -(o.delay || 0), dur: o.dur || 0.35, col: o.color || '#ffffff', thin: !!o.thin, dark: o.dark !== false && !o.thin, a: o.a != null ? o.a : 1, sq: o.sq || 1, rot: o.rot || 0, layer: o.layer || 'add' });
 };
 FX.arc = function (x, y, o) {                       // a sweeping arc of light; o: { angle, r, color, dur, flip, w, delay, sheet }
@@ -365,7 +398,11 @@ function drawTexts(g) {
     g.scale(pop, pop); g.globalAlpha = Math.max(0, a);
     g.font = '900 ' + q.size + 'px ' + (q.kind === 'label' ? font : NUMFONT);
     g.lineJoin = 'round';
-    g.lineWidth = Math.max(5, q.size / 5); g.strokeStyle = q.edge; g.strokeText(q.s, 0, 0);
+    if (q.kind !== 'label') {                        // a soft dark patch behind the number: it reads over a bright hit
+      const tw = g.measureText(q.s).width, bw = tw + q.size * 1.1, bh = q.size * 1.5;
+      g.save(); g.globalAlpha = Math.max(0, a) * 0.62; g.drawImage(tint(T.glow, '#05070a'), -bw / 2, -bh / 2, bw, bh); g.restore();
+    }
+    g.lineWidth = Math.max(5, q.size / (q.kind === 'label' ? 5 : 3.6)); g.strokeStyle = q.edge; g.strokeText(q.s, 0, 0);
     if (q.kind === 'crit') { g.lineWidth = Math.max(2, q.size / 14); g.strokeStyle = FX.rgba(q.col, 0.9); g.strokeText(q.s, 0, 0); }
     g.fillStyle = q.col; g.fillText(q.s, 0, 0);
     if (q.kind !== 'label' && q.t < 0.1) { g.globalAlpha = (1 - q.t / 0.1) * 0.85; g.fillStyle = '#ffffff'; g.fillText(q.s, 0, 0); }
@@ -502,37 +539,65 @@ Object.assign(FX.cue, {
 });
 
 // ---- the hit package: everything a landed blow needs, scaled by one number -----------------------------
+// While an attack scene lands a blow (acts.js fireHits) two things ride along with every FX.impact in it:
+//   FX._hitCap: a move (not an ultimate) keeps its light within its target (radius e.r×1.2), the brightest part ≤ 0.1 s,
+//               so the neighbours' names, bars and the damage number stay readable;
+//   FX._hitSig: whose blow it is (member id). FX.sig[id](x, y, p, ang, col, o) draws that member's own mark of the hit and
+//               replaces the shared white star, white core and outer ring (all four used to look the same).
+// o.cap / o.sig override both (o.sig: false = the plain package).
 const recent = [];                                  // impacts this frame and the last: the old burst() calls nearby stay quiet
+FX.sig = FX.sig || {};
+FX._hitCap = 0; FX._hitSig = null; FX._sigDone = false;
 FX.impact = function (x, y, o) {
   o = o || {};
   ensure();
   const p = cl01(o.power != null ? o.power : 0.5), col = o.color || '#ffd98a';
   const ang = o.angle != null ? o.angle : -Math.PI / 4;
+  const cap = o.cap != null ? o.cap : FX._hitCap || 0;              // 0 = no limit
+  const sid = o.sig === false ? null : o.sig || FX._hitSig, sig = sid && FX.sig[sid];
+  const lim = (v, k) => (cap > 0 ? Math.min(v, cap * k) : v);
   recent.push({ x, y, f: frameNo });
   for (const q of P) if (q.leg && q.born >= frameNo - 1 && Math.abs(q.x - x) < 110 && Math.abs(q.y - y) < 110) q.t = q.life; // the legacy burst is replaced by this
   if (o.stop !== false) FX.hitstop(0.035 + 0.09 * p);
   FX.shake(0.16 + 0.5 * p, ang);
   FX.punch(0.012 + 0.045 * p);
-  const n = FX.n(6 + 20 * p), white = '#ffffff', hot = FX.light(col, 0.55);
+  const n = FX.n((sig ? 4 : 6) + (sig ? 12 : 20) * p), white = '#ffffff', hot = FX.light(col, 0.55);
+  const sv = cap > 0 ? 0.55 : 1;                    // kept in: the sparks fly shorter
   for (let i = 0; i < n; i++) {                     // sparks mostly along the blow
-    const a = ang + (Math.random() - 0.5) * (o.spread || 1.5), v = 420 + Math.random() * (700 + 600 * p);
-    emit({ img: tint(T.spark, i % 3 ? col : white), x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.16 + Math.random() * 0.22,
+    const a = ang + (Math.random() - 0.5) * (o.spread || 1.5), v = (420 + Math.random() * (700 + 600 * p)) * sv;
+    emit({ img: tint(T.spark, i % 3 || sig ? col : white), x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 0.16 + Math.random() * 0.22,
       size: 5 + Math.random() * 4 + 3 * p, size1: 1, stretch: 0.05, drag: 7, grav: 500, asp: 1.5 });
   }
   for (let i = 0; i < FX.n(3 + 5 * p); i++) {      // a few slow embers hanging after
-    const a = Math.random() * TAU, v = 60 + Math.random() * 160;
+    const a = Math.random() * TAU, v = (60 + Math.random() * 160) * sv;
     emit({ img: tint(T.dot, hot), x: x + rand(-14, 14), y: y + rand(-14, 14), vx: Math.cos(a) * v, vy: Math.sin(a) * v - 40, life: 0.4 + Math.random() * 0.4,
       size: 5 + 4 * Math.random(), size1: 1, drag: 3, grav: -60 });
   }
-  emit({ img: tint(T.glow, col), x, y, life: 0.22 + 0.1 * p, size: 90 + 130 * p, size1: 50, fp: 1.6, fin: 0, a: 0.85 });   // the flash of light
-  emit({ img: T.core, x, y, life: 0.08 + 0.05 * p, size: 36 + 44 * p, size1: 20, fp: 1.4, fin: 0 });                       // white core
-  emit({ img: tint(T.flare, hot), x, y, life: 0.16 + 0.08 * p, size: 130 + 150 * p, size1: 60, fin: 0, rot: ang + Math.PI / 4, fp: 1.4 });
-  if (p > 0.35) FX.ring(x, y, 16, 60 + 150 * p, { color: col, dur: 0.26 + 0.14 * p, thin: p < 0.6 });
-  if (p >= 0.75 && FX.sheet) FX.sheet('impact', x, y, { color: col, size: 200 + 180 * p, dur: 0.4, u0: 0.2, a: 0.85 });
+  if (cap > 0) {                                    // a move: the light stays on the target and is gone fast
+    emit({ img: tint(T.glow, col), x, y, life: 0.1 + 0.05 * p, size: lim(90 + 130 * p, 2), size1: lim(50, 1.4), fp: 2.2, fin: 0, a: 0.7 });
+    if (!sig) {
+      emit({ img: T.core, x, y, life: 0.06 + 0.03 * p, size: lim(36 + 44 * p, 0.8), size1: 14, fp: 1.8, fin: 0, a: 0.85 });
+      emit({ img: tint(T.flare, hot), x, y, life: 0.1 + 0.04 * p, size: lim(130 + 150 * p, 2), size1: 40, fin: 0, rot: ang + Math.PI / 4, fp: 1.8, a: 0.8 });
+    }
+  } else {
+    emit({ img: tint(T.glow, col), x, y, life: 0.22 + 0.1 * p, size: 90 + 130 * p, size1: 50, fp: 1.6, fin: 0, a: 0.85 });   // the flash of light
+    if (!sig) {
+      emit({ img: T.core, x, y, life: 0.08 + 0.05 * p, size: 36 + 44 * p, size1: 20, fp: 1.4, fin: 0 });                       // white core
+      emit({ img: tint(T.flare, hot), x, y, life: 0.16 + 0.08 * p, size: 130 + 150 * p, size1: 60, fin: 0, rot: ang + Math.PI / 4, fp: 1.4 });
+    }
+  }
+  if (p > 0.35 && !sig) FX.ring(x, y, 16, lim(60 + 150 * p, 1.6), { color: col, dur: (0.26 + 0.14 * p) * (cap > 0 ? 0.7 : 1), thin: p < 0.6 || cap > 0 });
+  if (p >= 0.75 && FX.sheet) FX.sheet('impact', x, y, cap > 0
+    ? { color: col, size: lim(200 + 180 * p, 2.3), dur: 0.26, u0: 0.3, a: 0.6 }
+    : { color: col, size: 200 + 180 * p, dur: 0.4, u0: 0.2, a: 0.85 });
   if (o.target) o.target.flash = Math.max(o.target.flash || 0, 0.07 + 0.07 * p);
-  if (p > 0.8) FX.flash({ mode: 'add', color: FX.light(col, 0.6), a: 0.1 + 0.4 * (p - 0.8), dur: 0.1 });
+  if (p > 0.8) FX.flash({ mode: 'add', color: FX.light(col, 0.6), a: (0.1 + 0.4 * (p - 0.8)) * (cap > 0 ? 0.5 : 1), dur: 0.1 });
   if (o.frame || p >= 0.97) FX.impactFrame(2);
   if (o.debris) FX.presets.debris && FX.presets.debris(x, y, { color: o.debris === true ? '#b9a58a' : o.debris, angle: ang, n: 6 + 8 * p });
+  if (sig && (o.sig || !FX._sigDone)) {             // one mark per blow, however many impacts the move stacks on it
+    FX._sigDone = true;
+    try { sig(x, y, p, ang, col, o, cap); } catch (e) { console.error('[FX.sig ' + sid + ']', e); }
+  }
   if (o.text) FX.text(o.text, x, y - 40, { kind: 'dmg', color: o.textColor });
 };
 FX.recentImpact = (x, y, r) => { for (const q of recent) if (q.f >= frameNo - 1 && Math.abs(q.x - x) < r && Math.abs(q.y - y) < r) return true; return false; };
@@ -587,7 +652,23 @@ FX.calm = function () {                              // leaving a fight: let the
 };
 
 // ---- drawing ---------------------------------------------------------------------------------------------
-function logicalRect(g, fill) { g.fillStyle = fill; g.fillRect(-60, -60, (typeof W !== 'undefined' ? W : 720) + 120, (typeof H !== 'undefined' ? H : 1280) + 120); }
+// The whole window in logical units (main.js btView): a tall phone shows more than the 720×1280 frame, so anything that
+// should cover the screen starts at the real top and bottom, not at the frame's edge.
+function viewRect(pad) {
+  pad = pad || 0;
+  try {
+    if (typeof btView === 'function') { const v = btView(); if (v && v.w > 0 && v.h > 0) return { x: v.x - pad, y: v.y - pad, w: v.w + pad * 2, h: v.h + pad * 2 }; }
+  } catch (e) { /* the frame then */ }
+  const Wl = typeof W !== 'undefined' ? W : 720, Hl = typeof H !== 'undefined' ? H : 1280;
+  return { x: -60 - pad, y: -60 - pad, w: Wl + 120 + pad * 2, h: Hl + 120 + pad * 2 };
+}
+FX.view = viewRect;
+// a full-screen wash at the current alpha: filled in device pixels, so it covers the whole window whatever the
+// transform (camera lean, zoom) — only a clip the caller set can limit it
+function logicalRect(g, fill) {
+  g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = fill; g.fillRect(0, 0, g.canvas.width, g.canvas.height); g.restore();
+}
+FX.fillScreen = logicalRect;
 FX.drawGround = function (g) {
   g = g || ctx;
   ensure();
@@ -718,19 +799,52 @@ FX.drawWorld = function (g) {
     g.drawImage(BL, 0, 0, c.width, c.height);
     g.restore();
   }
+  drawPopBacks(g);
   drawTexts(g);
 };
+// The engine's numbers over an enemy (btPop at:'foe', drawn by btDrawPops('world') right after this) get a soft dark
+// patch under them here, on top of the light: a "-15" inside a bright hit still reads.
+function drawPopBacks(g) {
+  if (typeof G === 'undefined' || !G || !G.pops || !G.pops.length) return;
+  let img = null;
+  for (const p of G.pops) {
+    if ((p.layer || 'world') !== 'world' || p.at !== 'foe' || p.delay > 0 || !(p.life > 0) || !p.text) continue;
+    const a = Math.max(0, Math.min(1, p.life * 2.5)) * 0.55; if (a <= 0.02) continue;
+    const size = p.size || 34, w = String(p.text).length * size * 0.66 + size * 1.2, h = size * 1.7;
+    const x = p.x, y = p.y + (p.oy || 0);
+    if (!img) img = tint(T.glow, '#05070a');
+    g.globalAlpha = a; g.drawImage(img, x - w / 2, y - h / 2, w, h);
+  }
+  g.globalAlpha = 1;
+}
+// Letterbox bars (big moves, ultimates). Measured from the real top and bottom of the window (FX.view), and drawn
+// under the panel: in a fight FX.install has drawParty() put them down first, so the status bars, the stage title and
+// the move's description stay on top; drawScreenUnder only draws them when that did not happen this frame.
+FX.drawBars = function (g) {
+  g = g || ctx;
+  const bh = Math.max(envMax(SCR.bars)[0], FX.level.bars);
+  if (bh <= 0.001) return false;
+  const V = viewRect(), pad = 40, h = V.h * bh;
+  g.save();
+  g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.fillStyle = '#030405';
+  g.fillRect(V.x - pad, V.y - pad, V.w + pad * 2, h + pad); g.fillRect(V.x - pad, V.y + V.h - h, V.w + pad * 2, h + pad);
+  g.fillStyle = 'rgba(242,180,90,0.35)'; g.fillRect(V.x - pad, V.y + h - 2, V.w + pad * 2, 2); g.fillRect(V.x - pad, V.y + V.h - h, V.w + pad * 2, 2);
+  g.restore();
+  return true;
+};
+FX._barsDrawn = false;
 // screen space (logical coords, no camera): under the cut-in
 FX.drawScreenUnder = function (g) {
   g = g || ctx;
   ensure();
   const Wl = typeof W !== 'undefined' ? W : 720, Hl = typeof H !== 'undefined' ? H : 1280;
+  const barsDone = FX._barsDrawn; FX._barsDrawn = false;
   g.save();
   const da = Math.max(envMax(SCR.dimAll)[0], FX.level.dimAll);
   if (da > 0.01) { g.globalAlpha = da; logicalRect(g, '#05070a'); }
   for (const e of SCR.tint) { const k = env(e) * e.a; if (k > 0.01) { g.globalAlpha = k; logicalRect(g, e.color); } }
   let [va, vt] = envMax(SCR.vig); if (FX.level.vig > va) { va = FX.level.vig; vt = null; }
-  if (va > 0.01) { g.globalAlpha = va; g.drawImage(tint(T.vignette, (vt && vt.color) || '#000000'), -40, -40, Wl + 80, Hl + 80); }
+  if (va > 0.01) { const V = viewRect(40); g.globalAlpha = va; g.drawImage(tint(T.vignette, (vt && vt.color) || '#000000'), V.x, V.y, V.w, V.h); }
   for (const e of SCR.speed) {
     const k = env(e) * e.a; if (k <= 0.01) continue;
     g.globalCompositeOperation = e.add === false ? 'source-over' : 'lighter'; g.globalAlpha = k;
@@ -738,29 +852,23 @@ FX.drawScreenUnder = function (g) {
     if (e.mode === 'linear') {                       // parallel streaks along an angle
       g.save(); g.translate(e.x != null ? e.x : Wl / 2, e.y != null ? e.y : Hl / 2); g.rotate(e.angle || 0);
       g.strokeStyle = e.color || '#ffffff'; g.lineCap = 'round';
-      const L2 = Math.hypot(Wl, Hl);
+      const VV = viewRect(), L2 = Math.hypot(VV.w, VV.h), span = Math.max(Hl, VV.h);   // the whole window, tall phones too
       for (let i = 0; i < 18; i++) {
         const sd = ((i * 97 + Math.floor(e.t * 40) * 31) % 200) / 200 - 0.5, off = ((i * 53 + e.t * 2600) % (L2 * 1.4)) - L2 * 0.7;
         g.lineWidth = 2 + (i % 3) * 2; g.globalAlpha = k * (0.35 + (i % 4) * 0.15);
-        g.beginPath(); g.moveTo(off - 160, sd * Hl * 0.9); g.lineTo(off + 160, sd * Hl * 0.9); g.stroke();
+        g.beginPath(); g.moveTo(off - 160, sd * span * 0.9); g.lineTo(off + 160, sd * span * 0.9); g.stroke();
       }
       g.restore();
     } else {
-      const s = Math.hypot(Wl, Hl) * (e.size || 1.5);
+      const VV = viewRect(), s = Math.hypot(Math.max(Wl, VV.w), Math.max(Hl, VV.h)) * (e.size || 1.5);
       g.save(); g.translate(e.x != null ? e.x : Wl / 2, e.y != null ? e.y : Hl / 2); g.rotate(Math.floor(e.t * 30) * 2.39996);
       g.drawImage(img, -s / 2, -s / 2, s, s); g.restore();
     }
     g.globalCompositeOperation = 'source-over';
   }
   drawCustom(g, 'screen');
-  const bh = Math.max(envMax(SCR.bars)[0], FX.level.bars);
-  if (bh > 0.001) {
-    g.globalAlpha = 1; g.fillStyle = '#030405';
-    const h = Hl * bh;
-    g.fillRect(-60, -60, Wl + 120, h + 60); g.fillRect(-60, Hl - h, Wl + 120, h + 60);
-    g.fillStyle = 'rgba(242,180,90,0.35)'; g.fillRect(-60, h - 2, Wl + 120, 2); g.fillRect(-60, Hl - h, Wl + 120, 2);
-  }
   g.restore();
+  if (!barsDone) FX.drawBars(g);
 };
 // over everything (device pixels): flashes and impact frames
 FX.drawScreenOver = function (g) {
@@ -813,6 +921,16 @@ FX.install = function () {
     const wrapped = function () { try { FX.drawGround(ctx); } catch (e) { console.error('[FX.drawGround]', e); } return orig.apply(this, arguments); };
     wrapped._fx = true; window.drawEnemies = wrapped;
   } else FX._groundAuto = true;
+  // the letterbox goes under the panel: in an attack scene main.js draws the status bars (drawParty) right after the
+  // camera comes off, then the HUD — the bars are put down just before, in plain screen space
+  if (typeof window.drawParty === 'function' && !window.drawParty._fx) {
+    const orig = window.drawParty;
+    const wrapped = function () {
+      if (typeof G !== 'undefined' && G && G.act) { try { FX._barsDrawn = FX.drawBars(ctx); } catch (e) { console.error('[FX.drawBars]', e); } }
+      return orig.apply(this, arguments);
+    };
+    wrapped._fx = true; window.drawParty = wrapped;
+  }
 };
 if (document.readyState === 'complete') setTimeout(FX.install, 0);
 else document.addEventListener('DOMContentLoaded', FX.install);

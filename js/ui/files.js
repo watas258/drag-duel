@@ -51,6 +51,6 @@ function filesRender() {
   body.innerHTML = filesBody(filesTab.cur);
   body.scrollTop = 0;
 }
-uiScreen('files', 'files', { open(o) { if (o.tab) filesTab.cur = o.tab; filesRender(); DD.sfx('ui_open'); } });
+uiScreen('files', 'files', { open(o) { if (o.tab) filesTab.cur = o.tab; filesRender(); DD.sfx('ui_open'); tutOver('files', 'files'); } });
 ui$('filesBack').innerHTML = uiIcon('back');
 uiOn('filesBack', () => DD.UI.close('files'), 'ui_back');

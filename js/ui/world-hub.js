@@ -47,7 +47,7 @@ function hudRefresh() {
     '<span class="res">' + uiItemIcon('photo_old') + '舊照片<b class="num">' + pics + '</b></span></p>';
   const un = typeof phoneUnread === 'function' ? phoneUnread() : 0, pill = ui$('hudUnread');
   pill.style.display = un ? '' : 'none'; pill.textContent = un;
-  const tasksReady = typeof tasksClaimable === 'function' && tasksClaimable() > 0;
+  const tasksReady = uiFeat('tasks') && typeof tasksClaimable === 'function' && tasksClaimable() > 0;   // no dot on a locked button
   const tb = hudEl.querySelector('[data-d="tasks"]');
   if (tb) { let d = tb.querySelector('.dot'); if (tasksReady && !d) { d = document.createElement('i'); d.className = 'dot'; tb.appendChild(d); } else if (!tasksReady && d) d.remove(); }
   for (const d of HUD_DOCK) {
@@ -61,6 +61,19 @@ function hudRefresh() {
   uiFeatCards();                                 // what just opened up, said once
   hudTip.textContent = tut.on && !cleared.has('c1-1') && cleared.has('p-3') ? '點「出門」，或點街上的舊鐘錶行' : '';
 }
+// 1-2 brings 老鍾 in, and that is when picking a team starts (第一章「這一章的人數」): the first time back on the
+// street after that win, once the 「可以編隊了」 card has gone, the team screen opens by itself with its one card.
+// (If the player goes straight from the album to the next photo instead, album.js opens it before 「出門」.)
+let hubTeamNext = false;
+DD.bus.on('node:end', r => { if (r && r.won && r.fresh && r.nodeId === 'c1-2') hubTeamNext = true; });
+function hubTeamFirst() {
+  if (!hubTeamNext || uiCardOn || uiBlocked() || !uiFeat('team')) return;
+  hubTeamNext = false;
+  if (!DD.UI.has('team') || tut.seen.team) return;
+  DD.sfx('ui_open');
+  DD.UI.open('team');
+  setTimeout(() => { if (!(DD.UI.top() === 'team' && tutOnce('team'))) tutMark('team'); }, 320);   // shown once, card or not
+}
 // Show it only on the street, with nothing else on top.
 uiTicks.push(() => {
   const want = !!G && G.state === 'hub' && (!uiBlocked() || (DD.UI.top() === 'tutorial' && tutHubSpot));
@@ -69,6 +82,7 @@ uiTicks.push(() => {
   if (want) {
     const sig = [cleared.size, JSON.stringify(DD.Profile.get().items || {}), typeof phoneUnread === 'function' ? phoneUnread() : 0, typeof tasksClaimable === 'function' ? tasksClaimable() : 0, tut.on].join('|');
     if (sig !== hudSig) { hudSig = sig; hudRefresh(); }
+    hubTeamFirst();
   }
   const g = ui$('gear');                      // the street has its own settings button
   if (g && G && (G.state === 'hub' || G.state === 'story')) g.classList.add('hide');

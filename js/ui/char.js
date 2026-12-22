@@ -45,7 +45,7 @@
 
     function card(m, i) {
       const id = m.id, has = P.owned(id), w = cx.where(id);
-      const tag = w ? (w === 'anchor' ? '壓陣' : '出戰') : (has && m.fight === 'next' ? '下一章開放' : null);
+      const tag = w ? (w === 'anchor' ? '壓陣' : '出戰') : (has && cx.notYet(id) ? cx.NOT_YET : null);
       const el = h('button.cx-rcard' + (has ? '' : '.is-locked'), { '--c': m.color, '--i': i, 'data-id': id, 'aria-label': has ? m.name : '還沒遇到的人' },
         h('i.cx-rcard-strip'),
         h('div.cx-rcard-pic', null, cx.pic(id, 320, { locked: !has })),
@@ -174,7 +174,7 @@
         cx.backBtn(() => cx.close('char')),
         canFlip ? cx.tap(h('button.cx-round.cx-flip.cx-flip-l', { 'aria-label': '上一位', html: '<i class="cx-flip-tab"></i>' + cx.icon('prev') }), () => go(-1), false) : null,
         canFlip ? cx.tap(h('button.cx-round.cx-flip.cx-flip-r', { 'aria-label': '下一位', html: '<i class="cx-flip-tab"></i>' + cx.icon('next') }), () => go(1), false) : null);
-      const tag = w ? (w === 'anchor' ? '壓陣中' : '出戰中') : (has && m.fight === 'next' ? '下一章開放' : null);
+      const tag = w ? (w === 'anchor' ? '壓陣中' : '出戰中') : (has && cx.notYet(id) ? cx.NOT_YET : null);
       if (tag) hero.append(h('span.cx-tape.cx-hero-tag', null, tag));
       // the foot: name and level share one row; the "how they fight" line runs under both, so they never touch
       const name = h('div.cx-hero-name', null,
@@ -279,7 +279,7 @@
         plus ? h('span.cx-stat-p', null, '天賦 ＋' + plus + '%') : null);
       cx.put(box,
         h('div.cx-panel.cx-stats', null, row('生命', st.hp, null, st.hpPct), row('攻擊', cx.fmt(st.atk), null, st.atkPct), row('跑條', st.bar.toFixed(1), '秒跑滿')),
-        m.fight === 'next' ? h('p.cx-note', null, '這一章他還不會跟著出門，下一章才能上場。') : null,
+        cx.notYet(id) ? h('p.cx-note', null, '還不能上場：這一章他守在大樓裡，下一章才會跟著出門打。') : null,
         m.lines && m.lines.team ? h('div.cx-quote', null, h('p.cx-eb', null, '出門前會說'), h('p', null, '「' + m.lines.team + '」')) : null,
         h('div.cx-paper.cx-intro', null, h('i.cx-paper-tape'), h('p', null, m.intro)),
         h('div.cx-marks', null, h('p.cx-eb', null, '一眼認得出來'), h('ul', null, (m.marks || []).map(t => h('li', null, t)))));
@@ -597,7 +597,7 @@
       box.append(h('div.cx-panel.cx-bondbox', null,
         h('p.cx-eb', null, '交情'),
         h('div.cx-bondrow', null, h('span.cx-lamps', null, P.BOND.map((_, i) => h('i' + (i <= b.lv ? '.is-on' : '')))), h('span.cx-bond-name', null, b.name)),
-        h('p.cx-sub', null, b.next ? '下一段「' + b.next + '」：再一起打贏 ' + b.toNext + ' 次。' : '已經不用多說什麼了。')));
+        h('p.cx-sub', null, b.next ? '下一段「' + b.next + '」：再一起洗出 ' + b.toNext + ' 張新照片。' : '已經不用多說什麼了。')));
       const list = h('div.cx-stories');
       let no = 0;
       (m.stories || []).forEach((s, i) => {

@@ -1,16 +1,23 @@
 'use strict';
 // ---- input ----------------------------------------------------------------------------------
-// Landscape with three bars and an anchor: the bars sit a little closer so the anchor strip clears the hero's head.
-function btRowPitch() { return LAND && G && G.anchor && G.party.length >= 3 ? 78 : PANEL.row; }
+// Landscape with three bars and an anchor: the bars sit a little closer and the anchor strip is thinner, so the strip
+// clears the hero's head. 84 still makes a row's touch area at least 44 px on an 844×390 phone (see panelHit).
+function btRowPitch() { return LAND && G && G.anchor && G.party.length >= 3 ? 84 : PANEL.row; }
 function panelRow(i) { const p = btRowPitch(); return { x: PANEL.x, y: PANEL.y + i * p, w: PANEL.w, h: p - 10 }; }
+// Where a finger counts as on row i: the whole pitch (the gap between two bars is split between them) and a little
+// to either side, so the most-tapped target in a fight is never under 44 px on a small phone.
+function panelHit(i) { const R = panelRow(i), p = btRowPitch(); return { x: R.x - 8, y: R.y - (p - R.h) / 2, w: R.w + 16, h: p }; }
 // The thin strip under the status bars for the anchored 阿拾 (null when nobody is anchored).
-function btAnchorRect() { return G && G.anchor ? { x: PANEL.x, y: PANEL.y + G.party.length * btRowPitch(), w: PANEL.w, h: LAND ? 38 : 44 } : null; }
+function btAnchorRect() { return G && G.anchor ? { x: PANEL.x, y: PANEL.y + G.party.length * btRowPitch(), w: PANEL.w, h: LAND ? 30 : 44 } : null; }
 // The status bar under a point (for moves on a teammate), or -1.
-function btRowAt(p) { for (let i = 0; i < G.party.length; i++) if (inRect(p, panelRow(i))) return i; return -1; }
+function btRowAt(p) { for (let i = 0; i < G.party.length; i++) if (inRect(p, panelHit(i))) return i; return -1; }
 function inRect(p, R) { return p.x >= R.x && p.x <= R.x + R.w && p.y >= R.y && p.y <= R.y + R.h; }
 cvs.addEventListener('pointerdown', e => {
   if (paused || !G) return;
-  if (ptr && ['aim', 'ult', 'joy', 'link'].includes(ptr.mode)) return; // a finger that is doing something cannot be taken over
+  // A finger that is doing something (a pull, an ultimate, the ball, linking) cannot be taken over by a second one (a thumb,
+  // a palm on the edge of a phone held in two hands). Only a finger that waits (no mode yet), one that has to lift first
+  // ('held') or one that already tapped a status bar ('ui') hands over to the new finger.
+  if (ptr && !(ptr.mode == null || ptr.mode === 'held' || ptr.mode === 'ui')) return;
   e.preventDefault();
   try { cvs.setPointerCapture(e.pointerId); } catch (_) { /* old browsers */ }
   const p = toLogical(e);
@@ -20,14 +27,14 @@ cvs.addEventListener('pointerdown', e => {
   else if (G.state === 'intro') {
     if (canLink()) { ptr.mode = 'link'; G.intro.pts = [p]; linkCheck(p, p); }
   } else if (G.state === 'aim') {
-    for (let i = 0; i < G.party.length; i++) if (inRect(p, panelRow(i))) { ptr.mode = 'ui'; tapRow(i); return; }
+    for (let i = 0; i < G.party.length; i++) if (inRect(p, panelHit(i))) { ptr.mode = 'ui'; tapRow(i); return; }
     if (G.ultArmed) { ptr.mode = 'ult'; startUlt(p); return; }
     ptr.mode = 'aim'; ptr.tap = true;
   } else if (G.state === 'run') {                // the bar is running: a full status bar opens its ultimate
-    for (let i = 0; i < G.party.length; i++) if (inRect(p, panelRow(i))) { ptr.mode = 'ui'; tapRow(i); return; }
+    for (let i = 0; i < G.party.length; i++) if (inRect(p, panelHit(i))) { ptr.mode = 'ui'; tapRow(i); return; }
     // otherwise the finger just waits: it can start a pull once a turn comes up, or drag the ball if an enemy attacks
-  } else if (canQueueUlt() && G.party.some((m, i) => !m.dead && (m.en >= ENERGY_MAX || G.pendingUlt === i) && inRect(p, panelRow(i)))) {
-    ptr.mode = 'ui'; tapRow(G.party.findIndex((m, i) => inRect(p, panelRow(i))));
+  } else if (canQueueUlt() && G.party.some((m, i) => !m.dead && (m.en >= ENERGY_MAX || G.pendingUlt === i) && inRect(p, panelHit(i)))) {
+    ptr.mode = 'ui'; tapRow(G.party.findIndex((m, i) => inRect(p, panelHit(i))));
   } else if (G.state === 'enemy' && (!G.def || G.def.phase !== 'result')) { ptr.mode = 'def'; G.cursor.homing = false; }
   else ptr.mode = 'held';                       // pressed while nothing takes input: it must lift before it can act
 });
@@ -84,6 +91,9 @@ function endPtr(e) {
 }
 cvs.addEventListener('pointerup', endPtr);
 cvs.addEventListener('pointercancel', endPtr);
+// The browser took the finger away without a pointerup (a system gesture, the tab hidden): let it go like a cancel, so a
+// stuck finger never blocks every later input. After a normal pointerup ptr is already null and this does nothing.
+cvs.addEventListener('lostpointercapture', endPtr);
 cvs.addEventListener('contextmenu', e => e.preventDefault());
 function moveCursor() {
   G.cursor.x = clamp(ptr.cx + ptr.x - ptr.sx, DEF.l + CURSOR_R, DEF.r - CURSOR_R);

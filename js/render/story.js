@@ -60,18 +60,31 @@ function storyPlate(sc, w, h) {
   }
   return storyBg.cv;
 }
+// The place itself comes from K3's backdrops (DD.k3.bg: the market door, the freezer aisle, the arcade, the avenue,
+// the lobby, the room …, the same ones the fights stand in), painted over the whole screen; their own rain, lamps
+// and the stuck door move. Without them: the older painted plate (drawPlace) and its rain.
+function storyK3(sc, V) {
+  const bg = DD.k3 && DD.k3.bg;
+  if (!bg || !sc || !sc.kind || typeof bg.draw !== 'function') return false;
+  ctx.save(); ctx.translate(V.x, V.y);
+  let ok = false;
+  try { ok = !!bg.draw(sc, ctx, V.w, V.h); } catch (e) { ok = false; }
+  ctx.restore();
+  return ok;
+}
 function drawStory() {
   const S = G.story;
   if (!S) return;
   const on = bleedBegin(), V = bleedView(), now = performance.now();
-  ctx.drawImage(storyPlate(S.scene, V.w, V.h), V.x, V.y, V.w, V.h);
+  const k3 = storyK3(S.scene, V);
+  if (!k3) ctx.drawImage(storyPlate(S.scene, V.w, V.h), V.x, V.y, V.w, V.h);
   ctx.save(); ctx.translate(V.x, V.y);
   const P = { c: ctx, cw: V.w, ch: V.h, u: Math.min(V.w, V.h) / 720, hy: V.h * (V.h > V.w * 1.2 ? 0.44 : 0.5), vx: V.w / 2, t: now, sc: S.scene };
   P.at = (xn, d) => ({ x: P.vx + xn * P.cw * 0.55 * d, y: P.hy + (P.ch - P.hy) * d });
-  const k = S.scene.kind, pl = (S.scene.node === 'c1-2' && k === 'market') ? ((now / 400) % 2 < 1 ? 1 : 0) : 0;
-  if (pl) { ctx.fillStyle = 'rgba(255,60,40,0.06)'; ctx.fillRect(0, 0, V.w, V.h); }         // the alarm's light, on and off
+  const k = S.scene.kind, pl = (S.scene.node === 'c1-2' && k === 'market' && /冷凍/.test(S.scene.name || '')) ? ((now / 400) % 2 < 1 ? 1 : 0) : 0;
+  if (pl) { ctx.fillStyle = 'rgba(255,60,40,' + (k3 ? 0.08 : 0.06) + ')'; ctx.fillRect(0, 0, V.w, V.h); }   // the alarm's light, on and off
   if (k === 'typhoon' && (now / 1000) % 9 < 0.12) { ctx.fillStyle = 'rgba(190,210,235,0.10)'; ctx.fillRect(0, 0, V.w, V.h); }
-  placeRain(P, k === 'room' ? 0.25 : k === 'typhoon' ? 1.4 : 1);
+  if (!k3) placeRain(P, k === 'room' ? 0.25 : k === 'typhoon' ? 1.4 : 1);
   ctx.restore();
   const g = ctx.createLinearGradient(0, V.y, 0, V.y + V.h);
   g.addColorStop(0, 'rgba(6,8,10,0.5)'); g.addColorStop(0.42, 'rgba(6,8,10,0.08)'); g.addColorStop(1, 'rgba(6,8,10,0.88)');

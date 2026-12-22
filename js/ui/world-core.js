@@ -186,19 +186,65 @@ function uiFeatCards() {
   uiCard(fresh.map(k => UI_FEAT_CARD[k]).join('　'));
 }
 // Sound settings live with the M2 settings screen; read them once here so they apply from the start.
-//   vol: everything (the sound library has one master volume)  rain: the rain / lobby bed on or off  buzz: vibrate
-const uiPrefs = Object.assign({ vol: 4, mute: false, eco: false, rain: true, buzz: true }, DD.Save.get('settings', {}) || {});
-if (DD.audio && DD.audio.ambience && !DD.audio.ambience.dd) {    // the rain switch sits in front of the ambience
+//   music / sfx / rain: the three bars in the settings (音樂、音效、雨聲), 0..5 each (0 = off).  buzz: vibrate.  eco: 省電.
+//   An older save had one volume (vol 1..5), a mute switch and a rain on/off switch: they become the three bars.
+const uiPrefs = (() => {
+  const s = Object.assign({ eco: false, buzz: true }, DD.Save.get('settings', {}) || {});
+  const lv = v => Math.max(0, Math.min(5, Math.round(+v || 0)));
+  const base = s.mute ? 0 : lv(s.vol != null ? s.vol : 4);
+  if (typeof s.music !== 'number') s.music = base;
+  if (typeof s.sfx !== 'number') s.sfx = base;
+  if (typeof s.rain !== 'number') s.rain = s.rain === false ? 0 : base;
+  s.music = lv(s.music); s.sfx = lv(s.sfx); s.rain = lv(s.rain);
+  delete s.vol; delete s.mute;
+  return s;
+})();
+// ---- the three tracks, outside the sound library ----
+//   js/fx/audio.js (GPT) has one master volume and no buses, so the split lives here, on its public calls only:
+//   the loudest bar is the master; every sound plays at its own bar's share of that (play's opts.vol);
+//   a bar at 0 skips its sounds. The rain / lobby bed goes through ambience(): on while 雨聲 > 0.
+//   (The bed has no level of its own in the library, so a low 雨聲 bar is not quieter than the master yet:
+//   if it ever grows DD.audio.setBus(track, 0..1), that is used and all of this steps aside.)
+//   音樂 = the short pieces (winning, losing, a photo developing, a level, a reward); 音效 = everything else.
+const UI_MUSIC = new Set(['victory', 'defeat', 'photo_develop', 'level_up', 'reward']);
+const uiTrackOf = n => (/^amb_/.test(n) ? 'rain' : UI_MUSIC.has(n) ? 'music' : 'sfx');
+const uiMix = { top: 1 };
+if (DD.audio && DD.audio.ambience && !DD.audio.ambience.dd) {    // the rain bar sits in front of the ambience
   const rawAmb = DD.audio.ambience;
   let want = null;
-  DD.audio.ambience = Object.assign(n => { want = n; rawAmb(uiPrefs.rain ? n : null); }, { dd: true, raw: rawAmb, wanted: () => want });
+  DD.audio.ambience = Object.assign(n => { want = n; rawAmb(uiPrefs.rain > 0 ? n : null); }, { dd: true, raw: rawAmb, wanted: () => want });
+}
+if (DD.audio && DD.audio.play && !DD.audio.play.dd) {            // and the other two in front of play
+  const rawPlay = DD.audio.play;
+  DD.audio.play = Object.assign((name, opts) => {
+    const n = String(name || ''), tr = uiTrackOf(n);
+    if (tr === 'rain') return DD.audio.ambience(n);
+    if (typeof DD.audio.setBus === 'function') return rawPlay(name, opts);
+    const lv = uiPrefs[tr] / 5;
+    if (lv <= 0 || uiMix.top <= 0) return;
+    const o = Object.assign({}, opts || {});
+    o.vol = Math.max(0, Math.min(1, (o.vol == null || isNaN(+o.vol) ? 1 : +o.vol) * lv / uiMix.top));
+    return rawPlay(name, o);
+  }, { dd: true, raw: rawPlay, track: uiTrackOf });
 }
 function uiApplyPrefs() {
-  if (DD.audio) {
-    if (DD.audio.setVolume) DD.audio.setVolume(uiPrefs.vol / 5);
-    if (DD.audio.mute) DD.audio.mute(uiPrefs.mute || uiPrefs.vol === 0);
-    const A = DD.audio.ambience;
-    if (A && A.raw) { try { A.raw(uiPrefs.rain ? A.wanted() : null); } catch (_) { /* fine */ } }
+  const A = DD.audio;
+  if (A) {
+    const top = Math.max(uiPrefs.music, uiPrefs.sfx, uiPrefs.rain) / 5;
+    try {
+      if (typeof A.setBus === 'function') {
+        A.setBus('music', uiPrefs.music / 5); A.setBus('sfx', uiPrefs.sfx / 5); A.setBus('ambience', uiPrefs.rain / 5);
+        uiMix.top = 1;
+        if (A.setVolume) A.setVolume(1);
+        if (A.mute) A.mute(top === 0);
+      } else {
+        uiMix.top = top;
+        if (A.setVolume) A.setVolume(top);
+        if (A.mute) A.mute(top === 0);
+      }
+    } catch (_) { /* fine */ }
+    const amb = A.ambience;
+    if (amb && amb.raw) { try { amb.raw(uiPrefs.rain > 0 ? amb.wanted() : null); } catch (_) { /* fine */ } }
   }
   document.body.classList.toggle('eco', !!uiPrefs.eco);
 }
@@ -207,11 +253,64 @@ const uiBuzz = ms => { if (uiPrefs.buzz && navigator.vibrate) { try { navigator.
 DD.bus.on('fx:resolve', d => { if (d && d.result === 'hit') uiBuzz(28); });
 function uiSavePrefs() { DD.Save.set('settings', uiPrefs); uiApplyPrefs(); }
 uiApplyPrefs();
-// The first touch anywhere lets the browser play sound.
-let uiUnlocked = false;
-document.addEventListener('pointerdown', () => {
-  if (uiUnlocked) return;
-  uiUnlocked = true;
+// Sound needs a touch before the browser lets it play. iPhone Safari only counts the end of a touch (pointerup /
+// touchend / click), not pointerdown, and a phone that went to the background can come back with its sound stopped:
+// so every tap asks again (unlock does nothing when the sound is already running). The first one, and the first after
+// coming back, also put the three bars and the rain back where the settings say.
+let uiAudioDirty = true, uiTapAt = 0;
+function uiAudioTap() {
   if (DD.audio && DD.audio.unlock) { try { DD.audio.unlock(); } catch (_) { /* fine */ } }
-  uiApplyPrefs();
-}, true);
+  if (uiAudioDirty) { uiAudioDirty = false; uiApplyPrefs(); }
+}
+for (const ev of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) {
+  document.addEventListener(ev, e => {
+    if (ev !== 'pointerdown' && ev !== 'keydown') uiTapAt = performance.now();
+    if (ev === 'keydown' && (e.key === 'Enter' || e.key === ' ')) uiTapAt = performance.now();
+    uiAudioTap();
+  }, { capture: true, passive: true });
+}
+// Is this screen being opened by the player's own tap, right now (not by code on the way somewhere)?
+//   Inside a real tap's handler window.event is that tap; code run later (a timer, a test) has none.
+//   A browser without window.event falls back to "a tap a moment ago".
+const uiByTap = () => {
+  if ('event' in window) { const e = window.event; return !!(e && e.isTrusted && /^(click|pointerup|touchend|keydown)$/.test(e.type)); }
+  return performance.now() - uiTapAt < 600;
+};
+// ---- the phone goes in a pocket (another app, the screen locks): a fight pauses itself, the sound stops -----------
+//   Back again, the pause sheet is waiting (「回到戰鬥」), so nothing hits you before your hand is back on the screen.
+function uiHidden() {
+  if (G && G.battle && G.run && G.state !== 'over' && G.state !== 'jump' && G.state !== 'hub' && !uiBlocked() && DD.UI.has('settings')) {
+    try { DD.UI.open('settings'); } catch (e) { console.warn('[pause on hide]', e); }
+  }
+  const A = DD.audio;
+  if (A) {
+    try { if (A.mute) A.mute(true); } catch (_) { /* fine */ }
+    try { const amb = A.ambience; if (amb && amb.raw) amb.raw(null); } catch (_) { /* fine */ }   // the rain bed stops making sounds
+    try { if (A.suspend) A.suspend(); } catch (_) { /* fine */ }
+  }
+  uiAudioDirty = true;
+}
+function uiShown() {
+  const A = DD.audio;
+  try { if (A && A.resume) A.resume(); } catch (_) { /* fine */ }
+  uiApplyPrefs();                                // volume and rain back as the settings say (the next tap unlocks again)
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) uiHidden(); else uiShown(); });
+window.addEventListener('pagehide', uiHidden);
+window.addEventListener('pageshow', e => { if (e.persisted) uiShown(); });
+// ---- the HTML sits exactly on the canvas -------------------------------------------------------------------
+//   The canvas is sized from innerWidth / innerHeight (layout.js). CSS 100vh on a phone browser is the height with
+//   the address bar hidden, so with the bar showing the HTML would sit lower than the canvas (the pause button over
+//   the action bar, sheets cut at the bottom). Write the same numbers the canvas uses as the CSS units instead.
+function uiFit() {
+  const iw = window.innerWidth, ih = window.innerHeight;
+  if (!iw || !ih) return;
+  const land = iw > ih * 1.05, FW = land ? 1280 : 720, FH = land ? 720 : 1280, u = Math.min(iw / FW, ih / FH);
+  const s = document.documentElement.style, px = v => (Math.round(v * 1000) / 1000) + 'px';
+  s.setProperty('--vw', iw + 'px'); s.setProperty('--vh', ih + 'px');
+  s.setProperty('--u', px(u)); s.setProperty('--fw', px(FW * u)); s.setProperty('--fh', px(FH * u));
+  s.setProperty('--fx', px((iw - FW * u) / 2)); s.setProperty('--fy', px((ih - FH * u) / 2));
+}
+uiFit();
+window.addEventListener('resize', uiFit);
+window.addEventListener('orientationchange', () => setTimeout(uiFit, 120));

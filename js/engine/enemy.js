@@ -76,24 +76,41 @@ function nextAttack() {
 }
 function openWindow() {
   const D = G.def, k = settings.size, me = member(), e = D.a.e;
-  const c = btHook('window', { member: me, enemy: e, act: D.a.act, i: D.a.i, extra: 0 });   // a kit can add a late part (晚一拍)
+  // a kit can add a late part (晚一拍: c.extra) or keep only some circles (c.only = ['dodge']); so can the field (hooks.window)
+  const c = btHook('window', { member: me, enemy: e, act: D.a.act, i: D.a.i, extra: 0, only: null });
+  btRuleHook('window', c);
   D.extra = Math.max(0, c.extra || 0);
-  D.circles = [makeCircle('dodge', CIRCLE_R * k), makeCircle('block', CIRCLE_R * k)];
+  // 序章 p-1 (the kit's lite mode, 阿拾.md「序章怎麼用他」): only the dodge circle; blocking is 蜜姊's, later
+  let only = Array.isArray(c.only) && c.only.length ? c.only : null;
+  if (!only && me && me.ks && me.ks.lite) only = ['dodge'];
+  const made = [];
+  for (const kd of ['dodge', 'block']) if (!only || only.includes(kd)) made.push(makeCircle(kd, CIRCLE_R * k, made));
+  D.circles = made;
   const base = D.a.act.hits[D.a.i] || 0, o = { enemy: e, act: D.a.act, weak: !!btStatus(e, 'weak'), off: D.off };
   D.preview = { block: btPreview(me, base, Object.assign({ block: true }, o)), hit: btPreview(me, base, o) };
   D.phase = 'window'; D.t = 0; D.dur = settings.window + D.extra;
 }
-function makeCircle(kind, r) {
+// Where a circle goes: never on the ball's start, the hero or the status bars; and, if it can, off the enemies' bodies
+// and names (the moment you dodge you should still see who swings) and off a circle already placed.
+function makeCircle(kind, r, others) {
   const Z = ZONES[kind], A = btAnchorRect();
-  let x = 0, y = 0;
-  for (let k = 0; k < 200; k++) {
-    x = rnd(Z.l + r, Z.r - r); y = rnd(Z.t + r, Z.b - r);
+  const live = G.enemies.filter(e => !e.dead);
+  const names = typeof btFoeName === 'function' ? live.map(e => btFoeName(e).rect) : [];
+  let best = null, bestBad = 1e9, firm = null;
+  for (let k = 0; k < 240; k++) {
+    const x = rnd(Z.l + r, Z.r - r), y = rnd(Z.t + r, Z.b - r);
     const away = R => x < R.x - r - 8 || x > R.x + R.w + r + 8 || y < R.y - r - 8 || y > R.y + R.h + r + 8;
     const clear = dist(x, y, CURSOR_HOME.x, CURSOR_HOME.y) > r + CURSOR_R + 70 && dist(x, y, G.cursor.x, G.cursor.y) > r + CURSOR_R + 70 &&
       dist(x, y, HOME.x, HOME.y) > r + HERO_R + 20 && G.party.every((m, i) => away(panelRow(i))) && (!A || away(A));
-    if (clear) break;
+    if (!clear) { if (!firm) firm = { x, y }; continue; }
+    let bad = names.filter(R => !away(R)).length * 2;
+    for (const e of live) { const gap = dist(x, y, e.x, e.y) - (e.r + r + 20); if (gap < 0) bad += 1 + Math.min(2, -gap / 40); }
+    for (const c of others || []) if (dist(x, y, c.x, c.y) < c.r + r + 24) bad += 3;
+    if (bad < bestBad) { best = { x, y }; bestBad = bad; }
+    if (!bad) break;
   }
-  return { kind, r, x, y };
+  const P = best || firm || { x: (Z.l + Z.r) / 2, y: (Z.t + Z.b) / 2 };
+  return { kind, r, x: P.x, y: P.y };
 }
 // Check the whole path the ball moved along this step; take the circle it reaches first.
 function checkCircles(ox = G.cursor.x, oy = G.cursor.y) {
@@ -157,6 +174,8 @@ function resolveDef(kind, c) {
   }
   const result = kind === 'miss' ? 'miss' : late ? 'late' : kind === 'none' ? 'hit' : kind;
   btEmit('enemy:resolve', { enemy: e, target: me, dmg: r.lost, result });
+  // the settings' "buzz when hit" (world-core.js) listens for this one; FX stopped sending it once enemy:resolve came
+  btEmit('fx:resolve', { result: kind === 'none' ? 'hit' : kind, enemy: e, target: me, dmg: r.lost, late });
   const cc = { member: me, enemy: e, act, i: D.a.i, result, kind: kind === 'none' ? 'hit' : kind, late, taken: r.lost, total: r.n,
     shielded: r.shield, taunted: S.taunted, x: h.x + 40, y: h.y - HERO_R - 40 };
   if (kind !== 'miss') btHook('foeHitDone', cc);
@@ -241,13 +260,24 @@ function resumeBars() {
 // ---- the helper on the side (node.guest: 老鍾 in 1-2, 齊叔 in 1-4) ------------------------------------------------
 // Not in the party and not yours to control: it runs its own bar and hits on its own. A kit's `guest` field, or
 // DD.data.guests[id] (K3), says how: { name, color, glyph, spd, dmg, act(g, B) }.
+// Before the story gives a helper's name, the fight must not give it either: 老鍾 tells hers only after 1-2, 齊叔 is
+// 「主委」 until the end of 1-4. Until they have joined, what the screen shows (g.label: the banners, the name plate, the
+// glyph on the bar) is what the story calls them; g.name stays the real one (events, saves and tests know them by it).
+// DD.data.guests[id].alias = { name, glyph } can say it instead.
+const BT_GUEST_ALIAS = { zhong: { name: '斑鬣狗', glyph: '？' }, qi: { name: '主委', glyph: '委' } };
+function btGuestAlias(id, D) {
+  let met = false;
+  try { met = !!(DD.Profile && DD.Profile.owned && DD.Profile.owned(id)); } catch (err) { met = false; }
+  return met ? null : (D && D.alias) || BT_GUEST_ALIAS[id] || null;
+}
 function btMakeGuest(id) {
   const D = (DD.data.guests && DD.data.guests[id]) || {}, K = btKit(id), meta = (DD.data.meta && DD.data.meta[id]) || {};
-  const kg = (K && K.guest) || {};
+  const kg = (K && K.guest) || {}, al = btGuestAlias(id, D);
   const P = { id, name: D.name || (K && K.name) || meta.name || '幫手', color: D.color || (K && K.color) || meta.color || '#DADDE0',
     ears: D.ears || (K && K.ears) || meta.ears || 'round' };
   P.glyph = D.glyph || (K && K.glyph) || meta.glyph || P.name.slice(0, 1);
-  return { id, guest: true, P, name: P.name, dmgMul: 1, spd: D.spd || kg.spd || 4.5, dmg: D.dmg || kg.dmg || 12,
+  if (al) P.glyph = al.glyph || P.glyph;
+  return { id, guest: true, P, name: P.name, label: (al && al.name) || P.name, dmgMul: 1, spd: D.spd || kg.spd || 4.5, dmg: D.dmg || kg.dmg || 12,
     move: D.move || kg.name || '出手', act: D.act || kg.act || null, av: rnd(0.1, 0.4), anim: 0, target: null, ks: {} };
 }
 function btUpdateGuest(dt, k) {

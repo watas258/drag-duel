@@ -65,9 +65,12 @@ function spawnWave(i) {
   btRuleHook('spawn', list);                     // e.g. 藤地: they come out tangled
   btHook('waveStart', { i, enemies: list });
   btEmit('wave', { i, enemies: list });
+  btEmit('wave:start', { battle: BT, wave: i, node: (G.run && G.run.node) || null, enemies: list });   // world-story reads N.mid[wave] from here
+  // every later wave opens with the linked entry skills again (wave 1 runs them in startBattle, after this)
+  const ent = i > 0 && typeof btWaveEntries === 'function' ? btWaveEntries() : '';
   const boss = G.enemies.find(e => e.T.boss);
   if (boss) banner('頭目出現', boss.T.name + '　' + boss.T.move);
-  else banner('第 ' + (i + 1) + ' 波', teach('看上面的跑條：誰先碰到出手線，誰就出手'));
+  else banner('第 ' + (i + 1) + ' 波', ent ? '進場技再來一次：' + ent : teach('看上面的跑條：誰先碰到出手線，誰就出手'));
 }
 // Enemies stand in a row; each round they shift a little so the angles change. Four in the row use the four-place table.
 function placeEnemies(list) {

@@ -88,7 +88,8 @@ function resolveFx(kind, P, ang) {
     FX.impact(P.ex, P.ey, { power: 0.62, angle: ang, color: '#ff8b6b', stop: false });
     FX.vignette(0.55, 0.4, { color: '#4a0c06', fin: 0.03, fout: 0.3 });
   }
-  DD.bus.emit('fx:resolve', { result: kind === 'hit' ? 'hit' : kind });
+  // (fx:resolve is the engine's now — js/engine/enemy.js sends it with `result` next to enemy:resolve; sending it here too
+  //  buzzed the phone twice and played the fallback hit sound twice)
 }
 function koFx(e) {
   if (!seen.ko) DD.bus.emit('fx:ko', { target: e, side: 'enemy' });
@@ -225,8 +226,9 @@ FX.rrect = rrect;
 // 拳 punch: a short, blunt hit; the shock ring stands across the blow
 PR.punch = (x, y, o) => {
   const col = o.color || '#ffd08a', a = ang(o, -0.5), p = pw(o, 0.55);
+  const own = !!(FX._hitSig && FX.sig && FX.sig[FX._hitSig]);   // the member's own mark replaces the shared outer ring
   FX.impact(x, y, { power: p, angle: a, color: col, target: o.target, spread: 1.3 });
-  FX.ring(x - Math.cos(a) * 8, y - Math.sin(a) * 8, 10, 70 + 70 * p, { color: col, thin: true, dur: 0.2, sq: 0.38, rot: a + Math.PI / 2 });
+  if (!own) FX.ring(x - Math.cos(a) * 8, y - Math.sin(a) * 8, 10, Math.min(70 + 70 * p, FX._hitCap ? FX._hitCap * 1.5 : 1e9), { color: col, thin: true, dur: 0.2, sq: 0.38, rot: a + Math.PI / 2 });
   if (o.debris !== false) chips(x, y, 4 + 6 * p, o.debris || '#b9a58a', { angle: a - 0.4, spread: 1.6, v: 500 });
   sfx(o, 'punch');
 };
@@ -301,7 +303,7 @@ PR.shieldUp = PR.shield = (x, y, o) => {
     g.beginPath(); g.moveTo(x, by); g.lineTo(x, by - ry); g.stroke();
     const sw = (t * 1.6) % 1;                         // a band of light climbing the dome
     g.lineWidth = 6; g.strokeStyle = FX.rgba('#ffffff', al * 0.5 * (1 - sw));
-    g.beginPath(); g.ellipse(x, by - ry * sw, rx * Math.sqrt(1 - sw * sw), ry * 0.12 * (1 - sw), 0, 0, TAU); g.stroke();
+    g.beginPath(); g.ellipse(x, by - ry * sw, Math.max(0, rx * Math.sqrt(Math.max(0, 1 - sw * sw))), Math.max(0, ry * 0.12 * (1 - sw)), 0, 0, TAU); g.stroke();
   }, 1.1);
   FX.ring(x, y + r * 0.5, 20, r * 1.3, { color: col, thin: true, dur: 0.45, sq: 0.3 });
   motes(x, y, 10, col, { r: r * 0.8, up: 0.7 });
@@ -351,7 +353,7 @@ PR.weak = (x, y, o) => {
       a: 0.55, fin: 0.1, fp: 1.4, layer: 'normal', rot: Math.random() * 6 });
   for (let i = 0; i < FX.n(10); i++)
     E({ img: tint(T.spark, col), x: x + R(-r, r), y: y - r * R(0.2, 1), vy: R(120, 240), life: R(0.4, 0.7), size: 7, size1: 2, stretch: 0.06, delay: Math.random() * 0.25, fin: 0.05 });
-  draw((g, u) => { const k = eo(u); g.lineWidth = 4 * (1 - u) + 1; g.strokeStyle = FX.rgba(col, 1 - u); g.beginPath(); g.ellipse(x, y + r * 0.85, r * (1.8 - 0.8 * k), r * (0.6 - 0.27 * k), 0, 0, TAU); g.stroke(); }, 0.6);
+  draw((g, u) => { const k = eo(u); g.lineWidth = 4 * (1 - u) + 1; g.strokeStyle = FX.rgba(col, 1 - u); g.beginPath(); g.ellipse(x, y + r * 0.85, Math.max(0, r * (1.8 - 0.8 * k)), Math.max(0, r * (0.6 - 0.27 * k)), 0, 0, TAU); g.stroke(); }, 0.6);
   sfx(o, 'debuff');
 };
 // 破綻 opening: a glint, then the guard cracks like glass
@@ -377,24 +379,25 @@ PR.slow = (x, y, o) => {
   sfx(o, 'debuff');
 };
 // 推條（倒帶殘影）pushed back: ghost copies slide back, a rewind arrow spins the other way
+// pushed back (on the action bar): a step back — the body leans away (the engine's e.kb), three small back-arrows in a
+// muted blue slide the way it goes, one faint after-image of its outline stays behind. Small: never a sheet of light.
 PR.pushBack = PR.push = (x, y, o) => {
-  const col = o.color || '#b9c4ff', r = o.r || 60, a = ang(o, -0.35), dx = Math.cos(a), dy = Math.sin(a);
+  const col = o.color || '#7fa9d6', r = o.r || 60, a = ang(o, 0), dir = Math.cos(a) < 0 ? -1 : 1;
+  const ax0 = x + dir * r * 0.45, ay = y - r * 0.35;
   draw((g, u, t) => {
-    const al = u < 0.6 ? 1 : 1 - (u - 0.6) / 0.4;
-    for (let i = 1; i <= 3; i++) {                 // afterimages
-      const k = eo(cl(t / 0.3)) * i * 0.32 * r;
-      g.globalAlpha = al * (0.45 - i * 0.1); g.lineWidth = 4; g.strokeStyle = col;
-      g.beginPath(); g.ellipse(x + dx * k, y + dy * k, r * 0.95, r, 0, 0, TAU); g.stroke();
+    const al = t < 0.35 ? 1 : Math.max(0, 1 - (t - 0.35) / 0.3);
+    if (al <= 0) return;
+    g.globalAlpha = al * 0.22 * (1 - eo(cl(t / 0.4))); g.lineWidth = 3; g.strokeStyle = col;     // the after-image
+    g.beginPath(); g.ellipse(x - dir * r * 0.25 * eo(cl(t / 0.3)), y, r * 0.8, r * 0.9, 0, 0, TAU); g.stroke();
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    for (let i = 0; i < 3; i++) {                  // three chevrons, one after the other, sliding back
+      const k = cl((t - i * 0.06) / 0.3); if (k <= 0) continue;
+      const cx = ax0 + dir * (i * 20 + 30 * eo(k)), s = 12 - i * 2;
+      g.globalAlpha = al * (1 - 0.5 * k) * (1 - i * 0.2); g.lineWidth = 5 - i; g.strokeStyle = col;
+      g.beginPath(); g.moveTo(cx - dir * s, ay - s); g.lineTo(cx, ay); g.lineTo(cx - dir * s, ay + s); g.stroke();
     }
-    g.globalAlpha = al; g.lineWidth = 5; g.strokeStyle = col; g.lineCap = 'round';
-    const a0 = -t * 9, a1 = a0 - 4.6;               // counter-clockwise rewind arrow
-    g.beginPath(); g.arc(x, y, r * 1.35, a1, a0); g.stroke();
-    const hx = x + Math.cos(a1) * r * 1.35, hy = y + Math.sin(a1) * r * 1.35, ta = a1 - Math.PI / 2;   // heading of the arrow tip
-    g.beginPath(); g.moveTo(hx - Math.cos(ta + 0.5) * 20, hy - Math.sin(ta + 0.5) * 20); g.lineTo(hx, hy); g.lineTo(hx - Math.cos(ta - 0.5) * 20, hy - Math.sin(ta - 0.5) * 20); g.stroke();
-    g.lineWidth = 2; g.globalAlpha = al * 0.5;     // rewind scan lines
-    for (let i = 0; i < 4; i++) { const yy = y - r + ((i * 0.27 + t * 2.4) % 1) * r * 2; g.beginPath(); g.moveTo(x - r * 1.5, yy); g.lineTo(x + r * 1.5, yy); g.stroke(); }
     g.globalAlpha = 1;
-  }, 0.75);
+  }, 0.7);
   sfx(o, 'push_back');
 };
 // 蓋章（記帳）stamp: an ink seal slams down on them
@@ -518,6 +521,111 @@ PR.sparkle = (x, y, o) => { const col = o.color || '#fff1cf'; for (let i = 0; i 
 PR.motes = (x, y, o) => motes(x, y, o.n || 10, o.color || '#ffd892', o);
 PR.ring = (x, y, o) => FX.ring(x, y, o.r0 || 10, o.r1 || 120, o);
 PR.glow = (x, y, o) => glow(x, y, o.size || 160, o.color || '#ffd36b', o.life || 0.3, o);
+
+// ---- each member's own mark of a landed blow (FX.sig[id]) ---------------------------------------------------------
+// acts.js fireHits names whose blow it is (FX._hitSig) and FX.impact calls this once per blow instead of the shared white
+// star, white core and outer ring. (x, y) the hit, p 0–1 power, a the blow's angle, col the move's colour, cap the radius the
+// light should stay inside (0 = no limit). Every mark stays within its target and is gone in about half a second.
+const SIG = FX.sig = FX.sig || {};
+const capR = (cap, d) => (cap > 0 ? cap : d);
+// 阿拾 亂揮: three wild swipes, none of them the same — a raincoat sleeve flailing, not a sword
+SIG.ashi = (x, y, p, a, col, o, cap) => {
+  const r = capR(cap, 70), hot = FX.light(col, 0.5), cuts = [];
+  for (let i = 0; i < 3; i++) {
+    const t = -0.85 + R(-0.38, 0.38) + (i - 1) * 0.16, L = r * R(1.4, 1.85), off = (i - 1) * r * 0.36 + R(-10, 10);
+    cuts.push({ t, L, ox: -Math.sin(t) * off + R(-8, 8), oy: Math.cos(t) * off + R(-6, 6), w: R(11, 16) + 5 * p, d: i * 0.03 + R(0, 0.015), bend: R(-0.5, 0.5) });
+  }
+  draw((g, u, tt) => {
+    for (const c of cuts) {
+      const k = (tt - c.d) / 0.06; if (k <= 0) continue;
+      const al = tt - c.d < 0.16 ? 1 : Math.max(0, 1 - (tt - c.d - 0.16) / 0.2);
+      if (al <= 0) continue;
+      const dx = Math.cos(c.t) * c.L / 2, dy = Math.sin(c.t) * c.L / 2, cx = x + c.ox, cy = y + c.oy;
+      blade(g, cx - dx, cy - dy, cx + dx + Math.sin(c.t) * c.bend * 12, cy + dy - Math.cos(c.t) * c.bend * 12, c.w, c === cuts[1] ? hot : col, al * 0.95, Math.min(1, k), 0.7);
+    }
+  }, 0.4);
+  for (let i = 0; i < FX.n(5); i++) {                 // rain flicked off the sleeve
+    const b = a + R(-1, 1), v = R(260, 520);
+    E({ img: tint(T.spark, '#cfe3ec'), x: x + R(-12, 12), y: y + R(-12, 12), vx: Math.cos(b) * v, vy: Math.sin(b) * v - 60, life: R(0.18, 0.3), size: R(4, 6), size1: 1, stretch: 0.05, drag: 5, grav: 700, asp: 1.3 });
+  }
+};
+// 蜜姊 拍拍: a flat palm print pressed onto it (squashed oval and four finger pads), torn paper bits flying off
+SIG.mi = (x, y, p, a, col, o, cap) => {
+  const r = capR(cap, 70) * 0.78, rot = a + Math.PI / 2;
+  draw((g, u, tt) => {
+    const press = tt < 0.07 ? 1.25 - 0.25 * eo(tt / 0.07) : 1, al = tt < 0.14 ? 1 : Math.max(0, 1 - (tt - 0.14) / 0.2);
+    if (al <= 0) return;
+    g.translate(x, y); g.rotate(rot); g.scale(press, 1 / press);
+    g.globalAlpha = 0.32 * al; g.fillStyle = FX.light(col, 0.35);   // the print: a pale squashed palm and four pads
+    g.beginPath(); g.ellipse(0, r * 0.12, r * 0.62, r * 0.4, 0, 0, TAU); g.fill();
+    for (let i = 0; i < 4; i++) { const fx = (i - 1.5) * r * 0.3; g.beginPath(); g.ellipse(fx, -r * 0.42 - (i === 1 || i === 2 ? 8 : 0), r * 0.12, r * 0.2, 0, 0, TAU); g.fill(); }
+    g.globalAlpha = 0.9 * al; g.lineWidth = 4; g.strokeStyle = FX.light(col, 0.55); g.setLineDash([10, 6]);
+    g.beginPath(); g.ellipse(0, r * 0.12, r * 0.62, r * 0.4, 0, 0, TAU); g.stroke(); g.setLineDash([]);
+  }, 0.4, { layer: 'normal' });
+  const paper = ['#efe6d2', '#e4d7bd', FX.light(col, 0.6)];
+  for (let i = 0; i < FX.n(6 + 4 * p); i++) {        // paper bits
+    const b = a + Math.PI + R(-1.3, 1.3), v = R(220, 460);
+    E({ img: tint(T.scrap, paper[i % 3]), x: x + R(-14, 14), y: y + R(-14, 14), vx: Math.cos(b) * v, vy: Math.sin(b) * v - 220, life: R(0.55, 0.85),
+      size: R(12, 18), grav: 900, drag: 2.2, rot: R(0, 6), vr: R(-9, 9), layer: 'normal', fp: 2.5, fin: 0, asp: 1.3 });
+  }
+};
+// 晴哥 槍托: one short straight knock (the rifle butt, no sweep), glass from a medicine bottle glinting as it falls
+SIG.qing = (x, y, p, a, col, o, cap) => {
+  const r = capR(cap, 70), L = r * 1.05, nx = Math.cos(a), ny = Math.sin(a);
+  draw((g, u, tt) => {
+    const k = eo(Math.min(1, tt / 0.05)), al = tt < 0.08 ? 1 : Math.max(0, 1 - (tt - 0.08) / 0.14);
+    if (al <= 0) return;
+    const x0 = x - nx * L * 0.75, y0 = y - ny * L * 0.75, x1 = x0 + nx * L * k, y1 = y0 + ny * L * k;
+    g.lineCap = 'butt';
+    for (const [w, c, aa] of [[16, col, 0.55], [6, '#ffffff', 0.9]]) {
+      g.globalAlpha = al * aa; g.strokeStyle = c; g.lineWidth = w;
+      g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
+    }
+    g.globalAlpha = al * 0.8; g.lineWidth = 5; g.strokeStyle = col;   // the stop: a short bar across the end of the knock
+    g.beginPath(); g.moveTo(x1 - ny * 18, y1 + nx * 18); g.lineTo(x1 + ny * 18, y1 - nx * 18); g.stroke();
+  }, 0.26);
+  const glass = ['#cfeee6', '#a9d8cf', '#d9a55a'];
+  for (let i = 0; i < FX.n(7); i++) {                // bottle glass: little shards, and a glint now and then
+    const b = a + R(-1.1, 1.1) - 0.5, v = R(200, 420), life = R(0.5, 0.75);
+    const q = E({ img: tint(T.chip[i % 3], glass[i % 3]), x: x + R(-8, 8), y: y + R(-8, 8), vx: Math.cos(b) * v, vy: Math.sin(b) * v - 160, life,
+      size: R(7, 11), grav: 1300, drag: 1.2, rot: R(0, 6), vr: R(-16, 16), layer: 'normal', fp: 3, fin: 0, asp: 0.6 });
+    if (q && i % 2 === 0) E({ img: tint(T.dot, '#ffffff'), x: q.x + q.vx * 0.12, y: q.y + q.vy * 0.12 + 0.5 * 1300 * 0.0144, life: 0.12, size: 14, size1: 2, delay: 0.1 + R(0, 0.12), fin: 0, fp: 2 });
+  }
+};
+// 老鍾 刺拳: strips of receipt fly out of the blow, and a little tally counter over it clicks up one
+SIG.zhong = (x, y, p, a, col, o, cap) => {
+  const r = capR(cap, 70);
+  for (let i = 0; i < FX.n(4 + 2 * p); i++) {        // receipt strips, cream paper with printed lines
+    const b = a + R(-0.9, 0.9) - 0.35, v = R(300, 560);
+    E({ img: T.receipt, x: x + R(-10, 10), y: y + R(-10, 10), vx: Math.cos(b) * v, vy: Math.sin(b) * v - 200, life: R(0.55, 0.8),
+      size: R(26, 36), grav: 800, drag: 2.4, rot: b + Math.PI / 2 + R(-0.4, 0.4), vr: R(-7, 7), layer: 'normal', fp: 2.5, fin: 0, asp: 0.32 });
+  }
+  const n = FX._zhongClick = ((FX._zhongClick || 0) + 1) % 1000, prev = (n + 999) % 1000;
+  const cx = x - r * 1.0, cy = y + r * 0.35;          // beside the body, toward us: clear of its bar, its name and the number
+  draw((g, u, tt) => {
+    const al = tt < 0.42 ? Math.min(1, tt / 0.05) : Math.max(0, 1 - (tt - 0.42) / 0.18), roll = eo(Math.min(1, Math.max(0, (tt - 0.04) / 0.12)));
+    if (al <= 0) return;
+    // a hand tally counter (the steel kind a doorman clicks): knob on top, white number wheels — a prop, not a game number
+    const w = 58, h = 30, pop = tt < 0.08 ? 1.15 - 0.15 * (tt / 0.08) : 1, push = tt < 0.1 ? 4 * Math.sin(tt / 0.1 * Math.PI) : 0;
+    g.globalAlpha = al; g.translate(cx, cy); g.scale(pop, pop); g.rotate(-0.12);
+    g.fillStyle = '#9b988f'; g.fillRect(-4, -h / 2 - 12 + push, 8, 10);                          // the knob, pressed
+    g.beginPath(); g.arc(0, -h / 2 - 13 + push, 6, 0, TAU); g.fill();
+    g.fillStyle = '#c9c5ba'; rrect(g, -w / 2, -h / 2, w, h, 9); g.fill();
+    g.lineWidth = 2; g.strokeStyle = '#4a4740'; rrect(g, -w / 2, -h / 2, w, h, 9); g.stroke();
+    g.fillStyle = '#f4f1e8'; g.fillRect(-w / 2 + 7, -h / 2 + 6, w - 14, h - 12);
+    g.save(); g.beginPath(); g.rect(-w / 2 + 7, -h / 2 + 6, w - 14, h - 12); g.clip();
+    g.font = '900 15px ' + (typeof FONT !== 'undefined' ? FONT : 'sans-serif'); g.textAlign = 'center'; g.textBaseline = 'middle';
+    const a3 = String(prev).padStart(3, '0'), b3 = String(n).padStart(3, '0'), dh = h - 12;
+    for (let i = 0; i < 3; i++) {
+      const dx = (i - 1) * 14, moving = a3[i] !== b3[i];
+      g.fillStyle = '#2a2721';
+      if (moving) { g.fillText(a3[i], dx, 1 - roll * dh); g.fillText(b3[i], dx, 1 + (1 - roll) * dh); }
+      else g.fillText(b3[i], dx, 1);
+    }
+    g.restore();
+  }, 0.62, { layer: 'normal' });
+};
+SIG.zhong.tiers = [0, 1];                             // 刺拳 and 我處理 (a hook: the same hand, the same receipts)
 
 // 中文名字也能叫
 const ZH = { 拳: 'punch', 爪: 'claw', 斬: 'slash', 刺: 'pierce', 針: 'pierce', 彈: 'shot', 補血: 'heal', 回血: 'heal', 護盾: 'shieldUp', 護盾張開: 'shieldUp',

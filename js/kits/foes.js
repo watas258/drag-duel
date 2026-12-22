@@ -20,13 +20,33 @@
   // 第一章的三種殭屍（js/render/foes.js 照 look 畫）；序章第一場用弱一點的快爪（第一次玩一定打得過）
   for (const k of ['claw', 'bite', 'stomp']) if (foes[k]) foes[k].look = k;
   foes.claw_p = Object.assign({}, foes.claw, { name: '快爪', hp: 30, hits: [7], tele: 0.75, spd: 4.6, look: 'claw' });
+  // 第一章的殭屍比序章兇一點：DD.data.foeDmgMul[節點 id]（js/data/waves.js）把牠每一下的數字放大（四捨五入，最少 1）。
+  // 放在出手那一刻換掉招式，閃擋圈上的數字、記錄、帳都照放大後的算；序章、測試場（沒寫倍率的節點）照原本的數字。
+  const dmgMul = () => { const t = DD.data.foeDmgMul, v = t && t[nodeId()]; return v > 0 ? v : 1; };
+  K3.dmgMul = dmgMul;
+  for (const k of ['claw', 'bite', 'stomp']) {
+    const T = foes[k];
+    if (!T) continue;
+    const prev = T.hooks && T.hooks.beforeAct;
+    T.hooks = Object.assign({}, T.hooks, {
+      beforeAct(e, act, B) {
+        const base = (prev && prev(e, act, B)) || act, mul = dmgMul();
+        if (mul === 1 || !base || !Array.isArray(base.hits)) return base === act ? null : base;
+        return Object.assign({}, base, { hits: base.hits.map(h => Math.max(1, Math.round(h * mul))) });
+      },
+    });
+  }
 
   // ===== 頭目「回來的」 =================================================================================
-  // 數值照 docs/drag-duel/頭目/回來的.md（生命 300、跑條 5.0；抱一下 16 自裂 6、流血 3 輪；留一盞燈全體 10；
+  // 數值照 docs/drag-duel/頭目/回來的.md（跑條 5.0；抱一下 16 自裂 6、流血 3 輪；留一盞燈全體 10；
   // 回家全體 14＋暖光一半、自裂 12；第二段 打人 +25% 受傷 +20%；第三段 +50%／+20%；回家後胸口開著再 +30%）。
-  const BACK_HP = 300, WARM_MAX = 30, SHELL = 20, OPEN_TAKEN = 30;
-  const HUG = { name: '抱一下', kind: 'hit', hits: [16], tele: 0.8, self: 6, hug: true, effects: [{ type: 'bleed', turns: 3, on: 'hurt' }] };
-  const LAMP = { name: '留一盞燈', kind: 'all', hits: [10], tele: 0.9, lampAct: true, run(e, act, B) { K3.placeLamp(e, B); } };
+  // 試玩調整（12/22）：稿子的 300 血、30% 進第三段，實測我方輸出比稿子估的高，牠多半在「要回家了」那一條就倒、燈也放不出來。
+  //   生命 300 → 420，第三段門檻 30% → 35%（蓄力那一條要打掉 147，留大招才搶得到）；抱一下 16 → 24、留一盞燈 10 → 15
+  //   （模擬：照稿子的數字，完全不閃不擋也打得贏；改完後亂閃亂擋約七成過、會閃的全過；回家照稿子 14＋暖光一半，不加）。
+  //   第一、二段共用「抱、抱、燈」的順序（進第二段不再從頭數），第一段沒放過燈的話，愣完第一下一定是「留一盞燈」。
+  const BACK_HP = 420, WARM_MAX = 30, SHELL = 20, OPEN_TAKEN = 30;
+  const HUG = { name: '抱一下', kind: 'hit', hits: [24], tele: 0.8, self: 6, hug: true, effects: [{ type: 'bleed', turns: 3, on: 'hurt' }] };
+  const LAMP = { name: '留一盞燈', kind: 'all', hits: [15], tele: 0.9, lampAct: true, run(e, act, B) { K3.placeLamp(e, B); } };
   const GO_HOME = { name: '回家', kind: 'all', hits: [14], tele: 1.0, self: 12, home: true };
   const CHARGE = { name: '要回家了', kind: 'charge', tele: 1.1, charge: true, next: GO_HOME };
   const backPhaseTaken = e => (e.phase >= 0 && e.T.phases[e.phase] ? e.T.phases[e.phase].taken || 0 : 0);
@@ -53,18 +73,20 @@
     }
   }
   foes.back = {
-    name: '回來的', hp: BACK_HP, r: 96, color: '#8a8478', move: '抱一下', spd: 5.0, boss: 'back', noEyes: true, hits: [16], tele: 0.8,
+    name: '回來的', hp: BACK_HP, r: 96, color: '#8a8478', move: '抱一下', spd: 5.0, boss: 'back', noEyes: true, hits: [24], tele: 0.8,
     passive: { name: '不痛不痛', desc: '血越少越兇也越脆弱；挨打會存暖光，存滿變光殼' },
     acts: [HUG, HUG, LAMP],
     phases: [
       { below: 0.601, deal: 25, taken: 20, reset: true, say: '懷裡的東西掉下來了',
         enter(e, B) {                            // 購物車輪子、半塊路牌掉下來；牠愣了一下（跑條歸零）
           e.ks.dropT = now();
+          // 第一、二段是同一套順序：引擎換段會從頭數，這裡接回原本數到哪；還沒放過燈的話，愣完先放燈
+          if (!e.ks.lampN) { e.queueActs = [LAMP]; e.cycle = 0; } else e.cycle = e.ks.cyc || 0;
           sfx('hit_heavy');
           B.banner('抱不住了', '回來的 打人 +25%，受到的傷害 +20%');
           fxDo(F => { F.chips && F.chips(e.x - e.r * 0.6, e.y + e.r * 0.3, 10, '#9a948a'); F.shake && F.shake(0.5); });
         } },
-      { below: 0.301, deal: 50, taken: 20, say: '綁帶斷了', acts: [HUG, HUG, CHARGE],
+      { below: 0.351, deal: 50, taken: 20, say: '綁帶斷了', acts: [HUG, HUG, CHARGE],
         enter(e, B) {                            // 綁帶斷開（整場只斷這一次），手打開；不愣，直接開始蓄力
           e.ks.openT = now();
           e.queueActs = [CHARGE];
@@ -82,6 +104,7 @@
         if (e.ks.warmFlash > 0) e.ks.warmFlash = Math.max(0, e.ks.warmFlash - dt);
       },
       beforeAct(e, act, B) {
+        e.ks.cyc = e.cycle;                      // 順序數到哪（進第二段時接回來）
         commitWarm(e, B);
         if (e.ks.open) { e.ks.open = false; e.taken = backPhaseTaken(e); }   // 胸口闔上了
         if (act.home) {                          // 回家：14＋暖光一半（無條件捨去），暖光清空
@@ -125,10 +148,11 @@
   K3.lampLit = e => !!e && !e.dead && !e.ks.off;
   // 留一盞燈：場上最多一盞；已經有了就換一盞新的（補滿）。
   K3.placeLamp = function (e, B) {
+    if (e && e.ks) e.ks.lampN = (e.ks.lampN || 0) + 1;
     const old = B.foes().find(q => q.k === 'lamp');
     if (old) { old.hp = old.maxHp; old.ks.off = false; old.ks.lit = now(); B.popOn(old, '換了一盞新的', '#FFD892', 28); sfx('lamp_hum'); return old; }
     const n = B.spawnFoe('lamp', { last: true });
-    if (n) { n.ks.owner = e; B.popOn(n, '亮起來了', '#FFD892', 28); sfx('lamp_hum'); fxDo(F => F.preset('lamp', n.tx, n.ty, { r: n.r })); }
+    if (n) { n.ks.owner = e; B.popOn(n, '亮起來了', '#FFD892', 28); sfx('lamp_hum'); fxDo(F => F.preset('lamp', n.tx, n.ty, { r: n.r })); if (B.teach) B.teach('lamp'); }
     return n;
   };
   // 抱一下時含糊地說「不痛……不痛……」；動的時候扣環「鏘」一聲（只在綁著的時候）。
@@ -247,8 +271,10 @@
     e.ks.barHp = Math.max(0, Math.round(WILD_FINAL * (1 - e.ks.count / 3)));
     e.hp = Math.max(1, e.ks.barHp);
     const word = ['一', '二', '三'][e.ks.count - 1];
-    const x = (c && c.x) || (typeof HOME !== 'undefined' && HOME ? HOME.x + 120 : 300), y = (c && c.y) || 700;
-    B.pop(word + '。', x + 30, y - 40, '#E39A5B', 76);
+    // 數字固定在他頭頂（不跟著擋下的位置跑，才不會跟「擋 -N」疊在一起）
+    const top = typeof L !== 'undefined' && L && L.tl ? L.tl.y + 84 : typeof ARENA !== 'undefined' && ARENA ? ARENA.t + 70 : 200;   // 不壓到跑條
+    const x = Math.max(110, Math.min((typeof W !== 'undefined' ? W : 720) - 110, e.x)), y = Math.max(top, e.y - e.r * 1.08 - 100);
+    B.pop(word + '。', x, y, '#E39A5B', 76);
     sfx('block', { pitch: 1 + e.ks.count * 0.08 });
     fxDo(F => F.ring && F.ring(e.x, e.y, e.r * 0.6, e.r * 2.2, { color: '#E39A5B', dur: 0.5 }));
     if (e.ks.count >= 3) K3.wildCalm(e, B);
@@ -290,7 +316,7 @@
     return K3.alarmSync(a);
   }
   DD.data.rules.alarm = { name: '警報', color: '#ff8b6b',
-    desc: '每 12 秒，敵人那一排有空位就補進一隻快爪（每波最多 2 隻）。輪到你出手時，點畫面上方的警報器，花一招就能敲壞它',
+    desc: '防盜警報一直在響。每 12 秒，那一排有空位就從門口補一隻快爪，一波最多兩隻。輪到你出手時點上方的警報器，花一招就能敲壞它。',
     hooks: {
       start(b) { b.alarmT = ALARM_T; b.alarmN = 0; b.alarmOff = false; b.alarm = makeSiren(); b.alarmRing = now(); sfx('alarm'); },
       spawn(list, b) { b.alarmT = ALARM_T; b.alarmN = 0; },
@@ -309,6 +335,7 @@
       hud(b) {
         if (b.alarmOff) return '警報器壞了';
         if (b.alarmN >= ALARM_MAX) return '這一波不會再補';
+        if (typeof btLiving === 'function' && btLiving().length >= (typeof BT_SLOT_MAX !== 'undefined' ? BT_SLOT_MAX : 4)) return '那一排滿了，先不補';
         return Math.max(1, Math.ceil(b.alarmT)) + ' 秒後補一隻';
       },
     } };
@@ -378,6 +405,8 @@
         if (b.freezeOn && c.member.hp <= c.member.maxHp * 0.6) K3.unfreeze(b, B, '腎上腺素', '痛到身體自己動起來了');
       },
       hud(b) { return b.freezeOn ? '閃開 ' + b.freezeN + '／2' : '動起來了'; },
+      // 僵住時只能閃：不管誰站在前面，擋圈都不出來（引擎的場地 window 掛鉤：c.only）
+      window(c, b) { if (b.freezeOn) c.only = ['dodge']; },
     } };
   K3.unfreeze = function (b, B, t, s) {
     b.freezeOn = false;
@@ -434,7 +463,7 @@
         if (!list.length) return;
         const small = list.filter(e => !e.T.boss).sort((a, b) => a.hp - b.hp);
         const t = small[0] || list[0];
-        if (!g.ks.spoke) { g.ks.spoke = true; B.pop('站好！', L.guest.x, L.guest.y - 76, '#DADDE0', 34); }
+        if (!g.ks.spoke) { g.ks.spoke = true; B.pop('站好！', Math.min(L.guest.x - 100, W - 90), L.guest.y - 16, '#DADDE0', 34); }   // 他左邊：避開右上的小夜燈名牌和畫面右緣
         guestHit(g, t, g.dmg, { after(e) { if (!e.dead && !e.T.boss) B.addStatus(e, 'weak', { src: g }); } });
       } },
   });

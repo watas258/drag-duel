@@ -119,7 +119,7 @@ stMidEl.id = 'stMid'; stMidEl.className = 'scr ui';
 stMidEl.innerHTML = '<div class="stMidDim"></div><div class="frame"><div class="stMidBox" id="stMidBox"><div class="stName" id="stMidName"></div>' +
   '<p class="stText" id="stMidText"></p><span class="stNext on"></span></div></div>';
 document.body.appendChild(stMidEl);
-const stMid = { lines: [], i: 0, battle: null, wave: -1 };
+const stMid = { lines: [], i: 0, battle: null, wave: -1, want: null };
 function stMidShow() {
   const [who, txt] = stMid.lines[stMid.i], C = stWho(who);
   const nm = ui$('stMidName');
@@ -135,11 +135,23 @@ stMidEl.addEventListener('click', e => {
   DD.sfx('ui_tap');
   if (++stMid.i < stMid.lines.length) stMidShow(); else DD.UI.close('storymid');
 });
+// The fight says when a wave starts ('wave:start'); the lines wait until the wave has made its entrance: everyone
+// has dropped into place and the banner (頭目出現) has had its moment. Then they show, before anyone acts.
+DD.bus.on('wave:start', d => {
+  if (DD.flowMid || !d) return;
+  const N = d.node || (G && G.run && G.run.node), lines = N && N.mid && N.mid[d.wave];
+  if (!lines || !lines.length) return;
+  if (stMid.battle === d.battle && stMid.wave === d.wave) return;   // once per wave of this fight
+  stMid.want = { battle: d.battle, wave: d.wave, lines };
+});
+const stMidLanded = () => G.enemies.every(e => e.dead || Math.abs(e.y - e.ty) < 3);
 uiTicks.push(() => {
-  if (DD.flowMid || !G || !G.battle || !G.run || paused) return;
-  const N = G.run.node, lines = N && N.mid && N.mid[G.wave];
-  if (!lines || !lines.length || !G.enemies.some(e => !e.dead)) return;
-  if (stMid.battle === G.battle && stMid.wave === G.wave) return;   // once per wave of this fight
-  stMid.battle = G.battle; stMid.wave = G.wave;
-  DD.UI.open('storymid', { lines });
+  const w = stMid.want;
+  if (!w) return;
+  if (DD.flowMid || !G || !G.battle || G.battle !== w.battle || G.wave !== w.wave) { stMid.want = null; return; }   // the fight moved on
+  if (paused || uiBlocked() || ptr || G.act || G.def || G.ult || G.ultArmed || (G.state !== 'run' && G.state !== 'aim')) return;
+  if (!G.enemies.some(e => !e.dead)) { stMid.want = null; return; }
+  if (!stMidLanded() || (G.banner && G.banner.t < G.banner.dur - 0.2)) return;
+  stMid.want = null; stMid.battle = w.battle; stMid.wave = w.wave;
+  DD.UI.open('storymid', { lines: w.lines });
 });

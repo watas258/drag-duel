@@ -14,11 +14,17 @@ const TUT_ICO = {
   mi: '<path d="M24 40c-9-6-14-12-14-19a8 8 0 0 1 14-5 8 8 0 0 1 14 5c0 7-5 13-14 19z"/>', heal: '<path d="M24 12v24M12 24h24"/>',
   pushbar: '<path d="M6 24h36"/><path d="M22 16l-8 8 8 8"/>', lamp: '<path d="M18 36h12M20 40h8"/><path d="M24 8a10 10 0 0 1 6 18v6H18v-6a10 10 0 0 1 6-18z"/>',
   zhong: '<path d="M12 30V18a4 4 0 0 1 8 0v-2a4 4 0 0 1 8 0v2a4 4 0 0 1 8 0v12c0 6-4 10-12 10s-12-4-12-10z"/>',
+  pull: '<circle cx="14" cy="14" r="5"/><path d="M18 18l8 8"/><path d="M26 26l6 6" stroke-dasharray="2 4"/><path d="M30 38h10M40 28v10"/>',
+  bleed: '<path d="M24 8c6 9 10 15 10 21a10 10 0 0 1-20 0c0-6 4-12 10-21z"/><path d="M20 30a4 4 0 0 0 4 4"/>',
 };
 const tutIco = k => { const v = TUT_ICO[k] || 'check'; return v[0] === '<' ? '<svg class="ico" viewBox="0 0 48 48" aria-hidden="true">' + v + '</svg>' : uiIcon(v); };
 // A row you can tap anywhere on to flip its switch.
 const setTog = (id, label, sub, on) => '<button class="setRow tog" id="' + id + '" role="switch" aria-checked="' + (on ? 'true' : 'false') + '"><span>' + label +
   (sub ? '<small>' + sub + '</small>' : '') + '</span><i class="switch' + (on ? ' on' : '') + '"></i></button>';
+// A 5-cell bar like a phone's signal (no numbers): the lit cells are the level; all dark = that track is off.
+const setVolRow = (id, k, label, sub) => { const v = uiPrefs[k] || 0;
+  return '<div class="setRow"><span>' + label + '<small>' + (v ? sub : '關著。點一格就打開') + '</small></span><div class="vol' + (v ? '' : ' muted') + '" id="' + id + '" data-k="' + k + '" role="group" aria-label="' + label + '">' +
+    [1, 2, 3, 4, 5].map(n => '<button class="' + (n <= v ? 'on' : '') + '" data-v="' + n + '" aria-label="' + label + ' ' + n + '／5"></button>').join('') + '</div></div>'; };
 const setGo = (id, label, sub, cls) => '<button class="setRow go' + (cls ? ' ' + cls : '') + '" id="' + id + '"><span>' + label + (sub ? '<small>' + sub + '</small>' : '') + '</span><b class="setArr">›</b></button>';
 function setRender() {
   const fight = inFight(), body = ui$('setBody');
@@ -29,10 +35,9 @@ function setRender() {
       '<div class="tutList">' + Object.keys(TUT).map(k => '<button class="tutRow" data-k="' + k + '"><i class="tutIco">' + tutIco(k) + '</i><span><b>' + uiEsc(TUT[k][0]) + '</b><small>' + uiEsc(TUT[k][1]) + '</small></span></button>').join('') + '</div>';
   } else {
     const L = '<section class="setSec"><p class="secT">聲音</p>' +
-      '<div class="setRow"><span>音量</span><div class="vol' + (uiPrefs.mute ? ' muted' : '') + '" id="setVol">' +
-        [1, 2, 3, 4, 5].map(n => '<button class="' + (n <= uiPrefs.vol ? 'on' : '') + '" data-v="' + n + '" aria-label="音量 ' + n + '"></button>').join('') + '</div></div>' +
-      setTog('setRain', '雨聲', '街上和劇情裡一直下著的雨', uiPrefs.rain !== false) +
-      setTog('setMute', '靜音', '', uiPrefs.mute) + '</section>' +
+      setVolRow('setVolMusic', 'music', '音樂', '打完、洗照片、升級時的那幾小段') +
+      setVolRow('setVolSfx', 'sfx', '音效', '出招、打中、按按鈕') +
+      setVolRow('setVolRain', 'rain', '雨聲', '街上和劇情裡一直下著的雨') + '</section>' +
       '<section class="setSec"><p class="secT">畫面與手感</p>' +
       setTog('setBuzz', '震動', '被打中的時候，手機震一下', uiPrefs.buzz !== false) +
       setTog('setEco', '省電模式', '少一層雨、不做霧面，舊手機比較順', uiPrefs.eco) + '</section>';
@@ -56,9 +61,21 @@ function setRender() {
     body.querySelectorAll('.tutRow').forEach(b => uiOn(b, () => tutShow(b.dataset.k), 'ui_open'));
     return;
   }
-  ui$('setVol').querySelectorAll('button').forEach(b => uiOn(b, () => { uiPrefs.vol = +b.dataset.v; uiPrefs.mute = false; uiSavePrefs(); setRender(); DD.sfx('ui_tap'); }, 'ui_page'));
-  const flip = (id, k) => uiOn(id, () => { uiPrefs[k] = !(k === 'rain' || k === 'buzz' ? uiPrefs[k] !== false : uiPrefs[k]); uiSavePrefs(); setRender(); if (k === 'buzz' && uiPrefs.buzz) uiBuzz(30); });
-  flip('setRain', 'rain'); flip('setMute', 'mute'); flip('setBuzz', 'buzz'); flip('setEco', 'eco');
+  // a bar: tap a cell and the bar goes to it; tap the first cell again when it's the only one lit and the track is off
+  for (const id of ['setVolMusic', 'setVolSfx', 'setVolRain']) {
+    const bar = ui$(id);
+    if (!bar) continue;
+    const k = bar.dataset.k;
+    bar.querySelectorAll('button').forEach(b => { b.onclick = e => {   // the sound comes after, at the new level
+      e.stopPropagation();
+      const v = +b.dataset.v;
+      uiPrefs[k] = v === 1 && uiPrefs[k] === 1 ? 0 : v;
+      uiSavePrefs(); setRender();
+      DD.sfx(k === 'music' ? (uiPrefs.music ? 'reward' : 'ui_tap') : 'ui_tap');
+    }; });
+  }
+  const flip = (id, k) => uiOn(id, () => { uiPrefs[k] = !(k === 'buzz' ? uiPrefs[k] !== false : uiPrefs[k]); uiSavePrefs(); setRender(); if (k === 'buzz' && uiPrefs.buzz) uiBuzz(30); });
+  flip('setBuzz', 'buzz'); flip('setEco', 'eco');
   uiOn('setTutList', () => { setView = 'tut'; setRender(); }, 'ui_open');
   uiOn('setRules', () => DD.UI.open('rules'), 'ui_open');
   uiOn('setCredits', () => DD.UI.open('credits'), 'ui_open');

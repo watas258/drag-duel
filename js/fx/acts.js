@@ -384,6 +384,14 @@ function actState(A) {
   if (H.start) H.start(A, S);
   return S;
 }
+// whose own mark a move's blow carries (FX.sig in fx.js): the member's kit id, when there is one; an ultimate keeps its own show
+// (the basic always; another move only when the mark lists its tier: sig.tiers, e.g. 老鍾's 我處理 is a jab too)
+function hitSigOf(A) {
+  if (!A || A.kind === 'ult') return null;
+  const P = A.P || (A.member && A.member.P), id = P && (P.id || P.kit), f = id && FX.sig && FX.sig[id];
+  if (typeof f !== 'function') return null;
+  return (f.tiers || [0]).includes(A.tier || 0) ? id : null;
+}
 // strikes the engine has landed since last time (it removes them from A.strikes; we kept a copy)
 function fireHits(A, S) {
   for (const s of S.strikes) {
@@ -394,9 +402,17 @@ function fireHits(A, S) {
     const e = s.e, last = S.strikes.every(q => q.done), lift = enemyLift(e);
     const I = { e, x: e.x, y: e.y - lift - e.r * 0.15, ang: Math.atan2(e.y - S.from.y, e.x - S.from.x), i: s.i, n: S.n, first: S.hits === 1, last, big: !!A.anim.big, k: S.hits - 1 };
     const H = handler(A);
+    // every FX.impact this blow makes: a move keeps its light inside its target (e.r×1.2), and carries the member's
+    // own mark of the hit (FX.sig[id]) instead of the shared white star; an ultimate keeps its full size
+    FX._hitCap = A.kind === 'ult' ? 0 : Math.max(40, (e.r || 60) * 1.2);
+    FX._hitSig = hitSigOf(A); FX._sigDone = false;
     try { (H.hit || GENERIC.hit)(A, S, I); } catch (err) { console.error('[FX.hit ' + A.style + ']', err); FX.impact(I.x, I.y, { power: 0.5, color: S.col, target: e }); }
     const own = (A.kind === 'ult' ? A.U : A.m) || null;                       // 招式資料自己加的一點東西：onHit(A, S, I)
     if (own && typeof own.onHit === 'function') { try { own.onHit(A, S, I); } catch (err) { console.error('[onHit ' + A.style + ']', err); } }
+    if (FX._hitSig && !FX._sigDone) {                                         // a hit that made no impact: the mark anyway
+      try { FX.sig[FX._hitSig](I.x, I.y, I.big ? 0.8 : 0.5, I.ang, S.col, { target: e }, FX._hitCap); } catch (err) { console.error('[FX.sig]', err); }
+    }
+    FX._hitCap = 0; FX._hitSig = null; FX._sigDone = false;
     DD.bus.emit('fx:strike', { member: G.party && G.party[G.active], enemy: e, style: A.style, big: I.big, ult: A.kind === 'ult', first: I.first, last });
     if (A.kind === 'ult') { if (I.first) DD.sfx('ult_impact'); if (last) finisher(A, S, I); }
     else if (last && G.enemies.every(q => q.dead)) koFinisher(A, S, I);
@@ -440,6 +456,7 @@ function levels(A, S) {
 }
 // the last blow of an ultimate: time almost stops, the screen goes negative for two frames, everything rings
 function finisher(A, S, I) {
+  if (softUlt(A)) return pushFinisher(A, S, I);
   FX.slowmo(0.28, 0.34);
   FX.impactFrame(2);
   FX.flash({ mode: 'add', color: S.hot, a: 0.4, dur: 0.16 });
@@ -449,6 +466,24 @@ function finisher(A, S, I) {
   FX.ring(I.x, groundY(I.e), 40, 520, { color: S.hot, thin: true, dur: 0.7, sq: 0.34, delay: 0.05 });
   for (const e of (A.list || S.tgs)) FX.dust(e.x, groundY(e), 3, { r: e.r, size: e.r * 1.8, v: 90, delay: 0.15, color: '#6f675c' });
   FX.preset('motes', I.x, I.y, { color: S.hot, n: 16, r: 120, up: 0.6, life: 1.4, spreadT: 0.6 });
+}
+// An ultimate that does no damage (晴哥 排後面 pushes the whole row back on the action bar): no blast of light over the
+// row. Each of them is shoved back a step (the engine's e.kb leans the sprite away; its 'push' event draws the small
+// back-arrows, fx.js pushBack), a puff of dust at the feet; the beat stays (a short slow-motion), the screen stays readable.
+function softUlt(A) {
+  const U = A.U || {};
+  return (U.noDmg || U.dmg === 0) && !(A.dealt > 0) && !A.qBoom;
+}
+function pushFinisher(A, S, I) {
+  FX.slowmo(0.4, 0.22);
+  FX.shake(0.25, 0); FX.punch(0.03);
+  const h = G.hero;
+  for (const e of (A.list || S.tgs || [])) {
+    if (!e || e.dead) continue;
+    e.kb = Math.max(e.kb || 0, 1);
+    const dir = Math.sign(e.x - h.x) || 1;
+    FX.dust(e.x, groundY(e), 2, { r: e.r, size: e.r * 1.2, v: 120, angle: dir > 0 ? 0 : Math.PI });
+  }
 }
 function koFinisher(A, S, I) {             // a move that clears the field: a short slow-motion beat
   FX.slowmo(0.35, 0.26);
@@ -866,7 +901,7 @@ FX.ultCard = function (A) {
   const col = FX.norm(P.color), ucol = FX.norm(U.color);
   const bgA = Math.min(1, t / 0.08) * cl((cut - t) / 0.1);
   g.save();
-  g.globalAlpha = bgA; g.fillStyle = 'rgba(5,6,8,0.7)'; g.fillRect(-60, -60, W + 120, H + 120); g.globalAlpha = 1;
+  g.globalAlpha = bgA; FX.fillScreen(g, 'rgba(5,6,8,0.7)'); g.globalAlpha = 1;   // the whole window (tall phones too)
   const cy = H * (LAND ? 0.48 : 0.43), bh = LAND ? H * 0.42 : H * 0.26, sw = Math.hypot(W, H) * 1.3;
   const slideIn = (1 - eo(t / 0.2)) * W * 1.25, slideOut = t > cut - 0.1 ? -ein((t - (cut - 0.1)) / 0.1) * W * 1.4 : 0;
   g.translate(W / 2 + slideIn + slideOut, cy); g.rotate(-0.07);

@@ -116,6 +116,15 @@
   cx.fmt = n => (Math.round(n * 10) / 10).toString();
   cx.metaList = () => Object.values(DD.data.meta).sort((a, b) => (a.order || 99) - (b.order || 99));
   cx.skillName = (id, s) => (s.trueName && DD.Profile.flag('qingTrueName') ? s.trueName : s.name);
+  // Who can't go out and fight yet: marked 「下一章開放」 (fight: 'next'), or nobody wrote their battle kit yet
+  // (齊叔 joins after 1-4 but has no DD.kits.qi). They show in the roster with 「還不能上場」 and never go in a slot.
+  cx.NOT_YET = '還不能上場';
+  cx.notYet = id => {
+    const m = DD.data.meta[id];
+    if (!m) return true;
+    return m.fight !== true || !(DD.kits && DD.kits[id]);
+  };
+  cx.notYetWhy = id => (DD.data.meta[id] ? DD.data.meta[id].name : '') + '還不能上場，下一章才會跟著出門。';
   // ---- screens: one root each, stacked above whatever is open ----
   let zTop = 0;
   const apis = new Map();

@@ -156,19 +156,38 @@ function drawBubble(k, P, now) {
 }
 
 // ---- in another timeline: its backdrop, the jump there, and the monsters leaping in ---------------
+// The wave the fight really opens with: G.run.waves (DD.data.waves[node] first, see flow.js startNode), not node.waves.
+// Each one is K3's own drawing (DD.foeArt: the zombies, 暴走的阿拾 …); an unknown kind falls back to a plain round body.
+function introWave() {
+  const R = G.run || {}, w = (R.waves && R.waves[0]) || (R.node && R.node.waves && R.node.waves[0]) || [];
+  return w.slice(0, (SLOTS && SLOTS.length) || 3).map(k => (TYPES[k] ? k : 'claw'));
+}
 function drawIntroFoes() {
-  const I = G.intro, p = I.phase === 'slow' ? Math.min(1, I.t / 0.8) : 1, e = 1 - Math.pow(1 - p, 2);
-  G.run.node.waves[0].forEach((k, j) => {
-    const T = TYPES[k], S = SLOTS[j], r = T.r * S.s * (0.45 + 0.55 * e);
-    const x = W / 2 + (S.x - W / 2) * e, y = S.y - 220 * (1 - e) - Math.sin(p * Math.PI) * 60;
-    ctx.beginPath(); ctx.ellipse(x, S.y + T.r * S.s, r * 0.9, r * 0.28, 0, 0, Math.PI * 2); ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fill();
+  const I = G.intro, p = I.phase === 'slow' ? Math.min(1, I.t / 0.8) : 1, e = 1 - Math.pow(1 - p, 2), now = performance.now();
+  const art = DD.foeArt, tl = G.run && G.run.tl, k3 = DD.k3 || {};
+  const modern = !tl || (k3.isModern ? !!k3.isModern(tl) : tl.id === 'modern');
+  const wave = introWave();
+  wave.map((k, j) => ({ k, j, S: SLOTS[j] || SLOTS[SLOTS.length - 1] })).sort((a, b) => a.S.y - b.S.y).forEach(({ k, j, S }) => {   // the farther ones first
+    const T = TYPES[k], R = T.r * S.s, still = !!T.object;
+    const r = Math.max(1, R * (still ? 1 : 0.45 + 0.55 * e));
+    const x = still ? S.x : W / 2 + (S.x - W / 2) * e, y = still ? S.y : S.y - 220 * (1 - e) - Math.sin(p * Math.PI) * 60;
+    if (!still && p < 1) {                         // where it will land: a shadow waiting on the ground
+      ctx.beginPath(); ctx.ellipse(S.x, S.y + R * 0.98, Math.max(0, R * 0.9 * e), Math.max(0, R * 0.26 * e), 0, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(0,0,0,' + 0.3 * e + ')'; ctx.fill();
+    }
+    let ok = false;
+    if (art && (!art.has || art.has(k))) {
+      try { ok = !!art.draw(ctx, k, x, y, r, { t: now, seed: j + 1, old: !modern }); } catch (err) { ok = false; }
+      ctx.globalAlpha = 1;
+    }
+    if (ok) return;
     ctx.beginPath(); ctx.ellipse(x, y, r * 0.95, r, 0, 0, Math.PI * 2); ctx.fillStyle = T.color; ctx.fill();
     ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,0.4)'; ctx.stroke();
     for (const sg of [-1, 1]) { circlePath(x + sg * r * 0.32, y - r * 0.12, r * 0.12); ctx.fillStyle = '#1a1410'; ctx.fill(); }
   });
   if (I.phase !== 'slow' && !I._foesLanded) {     // they hit the ground: dust under each
     I._foesLanded = true;
-    G.run.node.waves[0].forEach((k, j) => { const T = TYPES[k], S = SLOTS[j]; FX.dust(S.x, S.y + T.r * S.s, 3, { r: T.r * S.s, size: T.r * S.s * 1.4, v: 90 }); });
+    wave.forEach((k, j) => { const T = TYPES[k], S = SLOTS[j] || SLOTS[SLOTS.length - 1]; if (!T.object) FX.dust(S.x, S.y + T.r * S.s, 3, { r: T.r * S.s, size: T.r * S.s * 1.4, v: 90 }); });
   }
 }
 

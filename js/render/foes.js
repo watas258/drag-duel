@@ -296,7 +296,7 @@
     const fur = P.flash ? '#f6efe2' : BACK_FUR, furD = P.flash ? '#e8ddc8' : '#5f5a52';
     if (!st.open) {
       // 空空的圈：兩隻手從肩膀繞到前面，在下面手腕碰在一起，被綁帶綁住
-      const cx = x - R * 0.04, cy = y + R * 0.2 - st.lean * R * 0.06, rx = R * (0.56 - st.squeeze * 0.06), ry = R * (0.36 - st.squeeze * 0.04);
+      const cx = x - R * 0.04, cy = y + R * 0.2 - st.lean * R * 0.06, rx = Math.max(0.1, R * (0.56 - st.squeeze * 0.06)), ry = Math.max(0.1, R * (0.36 - st.squeeze * 0.04));   // 半徑不能是負的（FX.badEllipse）
       c.lineCap = 'round'; c.lineWidth = R * 0.2; c.strokeStyle = furD;
       c.beginPath(); c.ellipse(cx, cy, rx, ry, 0, Math.PI * 1.05, Math.PI * 1.95, false); c.stroke();      // 後面那一半（被身體擋住一點）
       c.strokeStyle = fur;

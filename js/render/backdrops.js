@@ -82,6 +82,12 @@ const K3BG = (() => {
     }
     c.globalAlpha = 1;
   }
+  // 上方 HUD（標題、跑條、「誰 出手：剩幾秒」）的下緣，換成背景的座標；拿不到版面就估一個
+  function hudBand(S) {
+    const lay = typeof L !== 'undefined' ? L : null, Hd = typeof H !== 'undefined' ? H : 0;
+    if (lay && lay.tl && Hd > 0) return (lay.tl.y + 36) * S.ch / Hd;
+    return S.ch * (S.land ? 0.18 : 0.2);
+  }
   const flick = (now, seed, rate) => { const v = Math.sin(now / (rate || 90) + seed * 7.3) + Math.sin(now / 37 + seed * 3.1); return v > 1.35 ? 0.15 : v < -1.6 ? 0.45 : 1; };
   function cart(g, x, y, s, tilt) {                  // 購物車（線條）
     g.save(); g.translate(x, y); g.rotate(tilt || 0); g.scale(s, s);
@@ -242,13 +248,17 @@ const K3BG = (() => {
     },
     live(c, S, now) {
       const { cw, ch, hy, land } = S, vx = cw * 0.5, top = ch * 0.04, fTop = ch * (land ? 0.16 : 0.15);
+      // 12/22：燈管穿過上方的跑條和「誰 出手：剩幾秒」，字看不清楚。HUD 那一條先壓暗，裡面的燈管只留一點點亮
+      const band = hudBand(S), bg = c.createLinearGradient(0, 0, 0, band + 46);
+      bg.addColorStop(0, 'rgba(3,5,6,0.8)'); bg.addColorStop(band / (band + 46), 'rgba(3,5,6,0.66)'); bg.addColorStop(1, 'rgba(3,5,6,0)');
+      c.fillStyle = bg; c.fillRect(0, 0, cw, band + 46);
       c.globalCompositeOperation = 'lighter';
       for (let i = 0; i < 5; i++) {                                                          // 燈管一閃一閃
         const t = i / 5, y = top + (fTop - top) * (1 - Math.pow(1 - t, 1.6)), w = (cw * 0.5) * (1 - t) + 30 * t;
-        const f = i === 1 ? flick(now, 9, 55) : i === 3 ? flick(now, 4, 140) : 1;
-        c.fillStyle = 'rgba(214,240,244,' + 0.7 * f + ')'; c.fillRect(vx - w / 2 + 4, y + 2, w - 8, 3 + 3 * (1 - t));
+        const f = i === 1 ? flick(now, 9, 55) : i === 3 ? flick(now, 4, 140) : 1, under = y < band;
+        c.fillStyle = 'rgba(214,240,244,' + (under ? 0.16 : 0.45) * f + ')'; c.fillRect(vx - w / 2 + 4, y + 2, w - 8, 3 + 3 * (1 - t));
         const g = c.createRadialGradient(vx, y + 10, 4, vx, y + 10, w * 0.7);
-        g.addColorStop(0, 'rgba(170,220,230,' + 0.12 * f + ')'); g.addColorStop(1, 'rgba(170,220,230,0)');
+        g.addColorStop(0, 'rgba(170,220,230,' + (under ? 0.04 : 0.1) * f + ')'); g.addColorStop(1, 'rgba(170,220,230,0)');
         c.fillStyle = g; c.fillRect(vx - w * 0.7, y - w * 0.2, w * 1.4, w);
         if (i === 1) { c.fillStyle = 'rgba(170,220,230,' + 0.06 * f + ')'; c.fillRect(vx - cw * 0.1, hy, cw * 0.2, (ch - hy) * 0.6); }
       }
@@ -436,11 +446,30 @@ const K3BG = (() => {
           rect(g, x, y, 28, 20, '#4a4a44'); rect(g, x + 4, y + 6, 20, 3, '#24241f');
           if (r() < 0.2) rect(g, x + 8, y - 4, 14, 8, '#d8d0bc');
         }
-        const hx = cw * (land ? 0.46 : 0.5), hw = cw * (land ? 0.16 : 0.24), ht = ch * 0.09;  // 塌掉的牆角：外面黑黑的、下著雨
-        poly(g, [[hx - hw / 2, hy - 10], [hx - hw * 0.42, ht + 40], [hx - hw * 0.1, ht], [hx + hw * 0.3, ht + 30], [hx + hw / 2, hy - 20]], '#07090c');
-        S.hole = { x: hx, w: hw, t: ht };
-        for (let i = 0; i < 12; i++) {                                                       // 碎磚
-          const bx = hx - hw * 0.6 + r() * hw * 1.2, by = hy - 6 + r() * 30;
+        const hx = cw * (land ? 0.46 : 0.5), hw = cw * (land ? 0.16 : 0.24), ht = ch * 0.09;  // 塌掉的牆角：外面是對街、下著雨
+        const hole = [[hx - hw / 2, hy - 10], [hx - hw * 0.42, ht + 40], [hx - hw * 0.1, ht], [hx + hw * 0.3, ht + 30], [hx + hw / 2, hy - 20]];
+        // 12/22：直豎的手機上原本是一大塊純黑。改成看得到外面：雨夜的天、對街的樓（一兩扇還亮著）、遠處路燈的霧光
+        g.save(); poly(g, hole, '#0b1016'); g.clip();
+        vgrad(g, hx - hw / 2, ht, hw, hy - ht, [[0, '#18212b'], [0.5, '#0f151c'], [1, '#080b0f']]);
+        glow(g, hx + hw * 0.22, ht + (hy - ht) * 0.34, hw * 0.55, '#9fb4c8', 0.16);
+        const b1 = ht + (hy - ht) * 0.3, b2 = ht + (hy - ht) * 0.42;
+        rect(g, hx - hw * 0.5, b1, hw * 0.48, hy - b1, '#0a0e12'); rect(g, hx + hw * 0.06, b2, hw * 0.5, hy - b2, '#0c1116');
+        for (let y = b1 + 14; y < hy - 30; y += 30) for (let x = hx - hw * 0.44; x < hx - hw * 0.08; x += 22) rect(g, x, y, 10, 14, r() < 0.12 ? 'rgba(242,180,90,0.42)' : 'rgba(120,140,160,0.1)');
+        for (let y = b2 + 16; y < hy - 30; y += 32) for (let x = hx + hw * 0.12; x < hx + hw * 0.5; x += 24) rect(g, x, y, 10, 14, r() < 0.1 ? 'rgba(242,180,90,0.38)' : 'rgba(120,140,160,0.09)');
+        g.restore();
+        poly(g, hole, null, '#2c241e', 9); poly(g, hole, null, '#5a4c40', 2.5);              // 斷掉的磚邊
+        for (let i = 0; i < hole.length - 1; i++) {                                          // 邊上缺一角一角的磚
+          const [x0, y0] = hole[i], [x1, y1] = hole[i + 1];
+          for (let k = 1; k < 4; k++) { const t = k / 4 + (r() - 0.5) * 0.1, bx = x0 + (x1 - x0) * t, by = y0 + (y1 - y0) * t;
+            g.save(); g.translate(bx, by); g.rotate(r() * 1.2 - 0.6); rect(g, -9, -5, 18, 10, ['#4a3a30', '#5a5048'][k % 2]); g.restore(); }
+        }
+        line(g, hx - hw * 0.34, ht + 60, hx - hw * 0.48, ht + 18, '#6a5e52', 3);           // 露出來的鋼筋
+        line(g, hx + hw * 0.22, ht + 34, hx + hw * 0.36, ht + 4, '#6a5e52', 3);
+        S.hole = { x: hx, w: hw, t: ht, pts: hole };
+        poly(g, [[hx - hw * 0.75, hy + 30], [hx - hw * 0.45, hy - 16], [hx - hw * 0.12, hy - 30], [hx + hw * 0.2, hy - 18], [hx + hw * 0.7, hy + 26]], '#2a231d');   // 塌下來的一堆
+        pool(g, hx, hy + 34, hw * 0.7, 26, '#9fb4c8', 0.1);                                  // 雨打進來，地上濕一片
+        for (let i = 0; i < 20; i++) {                                                       // 碎磚
+          const bx = hx - hw * 0.7 + r() * hw * 1.4, by = hy - 20 + r() * 46;
           g.save(); g.translate(bx, by); g.rotate(r() * 3); rect(g, -12, -7, 24, 14, ['#4a3a30', '#5a5048', '#3a342e'][i % 3]); g.restore();
         }
         const sx = cw * (land ? 0.82 : 0.84), sw = cw * (land ? 0.22 : 0.3);                  // 樓梯口
@@ -471,7 +500,23 @@ const K3BG = (() => {
         rain(c, cw, ch, now, land ? 60 : 48, { slant: 0.18, col: 'rgba(170,196,212,0.22)' });
         splashes(c, cw, ch, now, S, 12);
       } else {
-        if (S.hole) { c.save(); c.beginPath(); c.rect(S.hole.x - S.hole.w / 2, S.hole.t, S.hole.w, hy - S.hole.t); c.clip(); rain(c, cw, ch, now, 26, { slant: 0.2, top: S.hole.t, bottom: hy, col: 'rgba(170,196,212,0.3)' }); c.restore(); }
+        if (S.hole) {                                                                        // 洞外的雨，和從斷口滴進來的水
+          const Hh = S.hole;
+          c.save(); c.beginPath();
+          if (Hh.pts) { c.moveTo(Hh.pts[0][0], Hh.pts[0][1]); for (const [x, y] of Hh.pts.slice(1)) c.lineTo(x, y); c.closePath(); }
+          else c.rect(Hh.x - Hh.w / 2, Hh.t, Hh.w, hy - Hh.t);
+          c.clip(); rain(c, cw, ch, now, 44, { slant: 0.2, top: Hh.t, bottom: hy, col: 'rgba(170,196,212,0.34)' }); c.restore();
+          for (let i = 0; i < 4; i++) {
+            const p = (now / 900 + hash(i + 41)) % 1, x = Hh.x - Hh.w * 0.3 + hash(i + 17) * Hh.w * 0.6, y0 = Hh.t + 30 + hash(i + 23) * 30;
+            c.fillStyle = 'rgba(190,214,228,' + 0.5 * (1 - p) + ')'; c.fillRect(x, y0 + p * (hy + 30 - y0), 2, 7);
+          }
+          c.strokeStyle = 'rgba(170,196,212,0.24)'; c.lineWidth = 1.5;                         // 濕的那一片上的小水圈
+          for (let i = 0; i < 5; i++) {
+            const p = (now / 800 + hash(i + 61)) % 1, x = Hh.x - Hh.w * 0.55 + hash(i + 67) * Hh.w * 1.1, y = hy + 24 + hash(i + 71) * 26, rr = 2 + 9 * p;
+            c.globalAlpha = 1 - p; c.beginPath(); c.ellipse(x, y, rr, rr * 0.3, 0, 0, TAU); c.stroke();
+          }
+          c.globalAlpha = 1;
+        }
         for (const [i, [x, y]] of (S.candles || []).entries()) {                              // 蠟燭的火
           const f = 0.8 + 0.2 * Math.sin(now / 80 + i * 2) * Math.sin(now / 47 + i);
           c.fillStyle = 'rgba(255,216,146,' + f + ')'; c.beginPath(); c.ellipse(x, y - 21, 4, 7 * f, 0, 0, TAU); c.fill();

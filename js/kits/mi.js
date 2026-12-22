@@ -44,6 +44,7 @@
     if (on === !!k.angry) return;
     if (!on && k.lock) return;                      // 一根毛都不行: angry until her ultimate
     k.angry = on;
+    if (on && B && B.teach) B.teach('mi');          // the first time: calm she gathers nothing, hurt she starts
     me.flash = 0.6;                                 // her bar flips (the engine flashes it in her colour)
     k.flipT = performance.now();
     sfx(on ? 'guard_break' : 'mi_flask');
@@ -91,40 +92,23 @@
     if (fxOn()) { FX.preset('punch', e.x, e.y - e.r * 0.2, { color: ANGRY, power: 0.5, target: e, r: e.r }); mittFx(e, ANGRY, 0.35, 1.1); }
     return d;
   }
-  // the heal she will not take: back off her bar, the "+N" on her bar taken away (it is made right after this hook)
+  // 不准補我: the heal she will not take (the engine's healIn: asked before anything changes, at full hp too).
+  // ×2 at the one that acts next; between waves it is simply thrown away.
   function refuse(me, c, B) {
     const n = c.amount;
-    me.hp = Math.max(1, me.hp - n); me.hpFlash = 0;
-    if (typeof syncHp === 'function') syncHp();
-    const unpop = () => {
-      const pops = (B.G && B.G.pops) || [];
-      for (const p of pops) if (p.at === 'row' && p.m === me && p.color === '#8CC79B' && p.sum != null && p.life > 0) {
-        p.sum -= n; if (p.sum <= 0) p.life = 0; else p.text = '+' + p.sum;
-        break;
-      }
-      me.hpFlash = 0;
-    };
-    if (typeof queueMicrotask === 'function') queueMicrotask(unpop); else Promise.resolve().then(unpop);
-    if (!c.from && B.G.state === 'clear') { B.popOn(me, '不收', '#c9c1ad'); return; }   // between waves: thrown away
+    c.cancel = true;
+    if (!(n > 0)) return;
+    if (!c.from && c.between) { B.popOn(me, '不收', '#c9c1ad'); return; }
+    B.popOn(me, '不收', ANGRY, 24);
     convert(me, n * 2, B);
   }
 
-  // ---- shields that reach her: 不准補我 lets them through, 我看到了 counts them --------------------------------------
-  const lastIn = { target: null, kind: null, enemy: null };   // who the engine is hurting right now (set in dmgIn)
+  // ---- shields: 不准補我 — the team's shield skips her (the engine asks noShield); 我看到了 — what it took off her counts
   DD.bus.on('shield:spend', p => {
-    if (typeof G === 'undefined' || !G || !G.battle) return;
-    const me = lastIn.target, n = (p && p.amount) || 0;
+    if (typeof G === 'undefined' || !G || !G.battle || !p) return;
+    const me = p.target, n = p.amount || 0;
     if (!isMe(me) || me.dead || me.anchored || !G.party.includes(me) || !(n > 0)) return;
-    const B = DD.Battle;
-    if (T(me).m5) {                                 // the team's shield skips her: back in the pool, she takes it all
-      G.shield = Math.min(typeof BT_SHIELD_MAX !== 'undefined' ? BT_SHIELD_MAX : 40, G.shield + n);
-      me.hp = Math.max(0, me.hp - n); me.hpFlash = 0.35;
-      if (typeof syncHp === 'function') syncHp();
-      B.popOn(me, '-' + n, '#ff9b8b');
-      if (me.hp > 0) loss(me, n, lastIn.kind === 'tick' ? 'tick' : 'hit', lastIn.enemy, B);
-      return;                                       // (at 0 the engine knocks her down right after this)
-    }
-    if (T(me).m3 && me.ks.angry && lastIn.kind === 'hit') B.energy(me, n * HIT_EN, { why: 'shield' });
+    if (T(me).m3 && me.ks.angry && p.kind === 'hit') DD.Battle.energy(me, n * HIT_EN, { why: 'shield' });
   });
 
   // ---- 晚安: press on one enemy, let go -----------------------------------------------------------------------------
@@ -152,7 +136,7 @@
       g.restore(); return;
     }
     const p = clamp01(u.t / 0.2), ready = p >= 1, pl = 0.5 + 0.5 * Math.sin(now / 90), s = e.r * (1.9 - 0.25 * p);
-    g.beginPath(); g.ellipse(e.x, gY(e), e.r * 1.4 * (0.6 + 0.4 * p), e.r * 0.4 * (0.6 + 0.4 * p), 0, 0, TAU);
+    g.beginPath(); g.ellipse(e.x, gY(e), Math.max(0.1, e.r * 1.4 * (0.6 + 0.4 * p)), Math.max(0.1, e.r * 0.4 * (0.6 + 0.4 * p)), 0, 0, TAU);
     g.fillStyle = 'rgba(0,0,0,' + (0.3 + 0.2 * p) + ')'; g.fill();
     g.lineWidth = 8; g.strokeStyle = 'rgba(243,234,216,' + (0.35 + 0.4 * pl) + ')';
     g.beginPath(); g.arc(e.x, e.y, e.r + 30, -Math.PI / 2, -Math.PI / 2 + TAU * p); g.stroke();
@@ -202,7 +186,7 @@
       const drop = (1 - clamp01(u / 0.35)) * 90, sq = u > 0.35 ? 1 + 0.12 * Math.sin(clamp01((u - 0.35) / 0.2) * Math.PI) : 1;
       mitt(g, e.x, e.y - e.r * 0.3 - drop, e.r * 1.05 * k * sq, Math.PI, (1 - clamp01((u - 0.6) / 0.4)) * 0.95, false);
       g.globalAlpha = 0.35 * (1 - u); g.fillStyle = col;
-      g.beginPath(); g.ellipse(e.x, gY(e), e.r * 0.9 * k, e.r * 0.26 * k, 0, 0, TAU); g.fill();
+      g.beginPath(); g.ellipse(e.x, gY(e), Math.max(0.1, e.r * 0.9 * k), Math.max(0.1, e.r * 0.26 * k), 0, 0, TAU); g.fill();
     }, dur || 0.5, { layer: 'normal' });
   }
   const ACTS = {
@@ -291,7 +275,7 @@
         if (t < ht + 0.05) {
           const s = e.r * (3.2 - 1.6 * u * u);
           g.globalAlpha = 1;
-          g.beginPath(); g.ellipse(e.x, gY(e), e.r * (0.6 + 1.2 * u), e.r * (0.18 + 0.32 * u), 0, 0, TAU); g.fillStyle = 'rgba(0,0,0,' + (0.2 + 0.35 * u) + ')'; g.fill();
+          g.beginPath(); g.ellipse(e.x, gY(e), Math.max(0.1, e.r * (0.6 + 1.2 * u)), Math.max(0.1, e.r * (0.18 + 0.32 * u)), 0, 0, TAU); g.fillStyle = 'rgba(0,0,0,' + (0.2 + 0.35 * u) + ')'; g.fill();
           mitt(g, e.x, e.y - e.r * (2.6 - 2.3 * u * u), s, Math.PI, 0.35 + 0.65 * u, false);
         } else if (t < ht + 0.4) mitt(g, e.x, e.y - e.r * 0.3, e.r * 1.6, Math.PI, 1 - clamp01((t - ht - 0.15) / 0.25), false);
       },
@@ -316,15 +300,17 @@
     for (let i = 0; i < 10; i++) { const r = i % 2 ? 4 : 9, a = -Math.PI / 2 + i * Math.PI / 5; g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); }
     g.closePath(); g.fillStyle = col; g.fill(); g.lineWidth = 2; g.strokeStyle = 'rgba(14,16,20,0.9)'; g.stroke();
   }
-  function rowOverlay(g, m, R, now, dim) {
-    const cy = R.y + R.h / 2, k = m.ks, full = m.en >= (typeof ENERGY_MAX !== 'undefined' ? ENERGY_MAX : 100);
+  // her status bar (the engine's ui hooks draw it in the row's own dimming)
+  function rowFrame(m, now) {                       // angry: the bar's outline burns orange
+    if (!m.ks.angry) return null;
+    const pl = slowPulse(now);
+    return { color: ANGRY, w: 3 + pl, a: 0.45 + 0.45 * pl };
+  }
+  function rowEnergy(m) { return m.ks.angry && m.en > 0 ? (m.enFlash > 0 ? '#ffc896' : ANGRY) : null; }
+  function rowExtras(m, g, R, now) {
+    const cy = R.y + R.h / 2, k = m.ks, full = m.en >= (typeof ENERGY_MAX !== 'undefined' ? ENERGY_MAX : 100), a0 = g.globalAlpha;
     const ex = R.x + 76, ey = cy + 16, ew = R.w - 88;
-    g.globalAlpha = dim;
     if (k.angry) {
-      const pl = slowPulse(now);
-      rrPath(g, R.x - 1, R.y - 1, R.w + 2, R.h + 2, 15); g.lineWidth = 3 + pl; g.strokeStyle = ANGRY; g.globalAlpha = dim * (0.45 + 0.45 * pl); g.stroke();
-      g.globalAlpha = dim;
-      if (!full && m.en > 0) { rrPath(g, ex, ey, Math.max(10, ew * m.en / 100), 10, 5); g.fillStyle = m.enFlash > 0 ? '#ffc896' : ANGRY; g.fill(); }
       if (k.lock && !k.lock.dead && m.hp >= m.maxHp && typeof btAvatar === 'function') {   // full hp yet angry: who did it, and the way out
         const F = typeof FONT !== 'undefined' ? FONT : 'sans-serif';
         g.font = '700 24px ' + F; const nw = g.measureText(m.name).width;
@@ -333,40 +319,21 @@
         ultMark(g, ex + ew - 8, ey + 5, GOLD);
       }
     } else if (!full) lock(g, ex + ew - 12, ey + 5);
-    if (T(m).m2 && k.face && !m.dead) {             // 一秒變臉 ready: the dot glows
+    if (T(m).m2 && k.face) {                        // 一秒變臉 ready: the dot glows
       const a = -Math.PI * 0.75, x = R.x + 38 + Math.cos(a) * 33, y = cy + Math.sin(a) * 33;
-      g.globalAlpha = dim * (0.4 + 0.4 * slowPulse(now * 2)); g.lineWidth = 2; g.strokeStyle = GOLD;
+      g.globalAlpha = a0 * (0.4 + 0.4 * slowPulse(now * 2)); g.lineWidth = 2; g.strokeStyle = GOLD;
       g.beginPath(); g.arc(x, y, 10, 0, TAU); g.stroke();
     }
-    g.globalAlpha = 1;
+    g.globalAlpha = a0;
   }
-  function reticle(g, e, now) {                     // 不准補我: the one her refused heals will hit
-    const r = e.r + 12, sp = now / 900;
-    g.lineWidth = 3; g.strokeStyle = 'rgba(240,122,42,0.85)';
-    for (let i = 0; i < 4; i++) { const a = sp + i * Math.PI / 2; g.beginPath(); g.arc(e.x, e.y, r, a - 0.22, a + 0.22); g.stroke(); }
-    if (typeof btAvatar === 'function') { const me = DD.Battle.member(ID); if (me) btAvatar(me.P, e.x + r * 0.8, e.y + r * 0.8, 11, false); }
+  // 不准補我: the one her refused heals will hit (the engine's ui.foeMark draws the reticle and her face)
+  function markOn(e, me) {
+    if (!T(me).m5 || !G.battle) return null;
+    return fastest(DD.Battle) === e ? { color: 'rgba(240,122,42,0.85)' } : null;
   }
-  // 還給你 aimed: "預計 N" by the target (30, or more with 連你們的份)
-  // where the aim pill goes: under the engine's 「目標」, pushed right if it would sit on the status bars
-  function pillPos(e, w) {
-    let x = e.x;
-    const y = e.y + e.r * 1.08 + 96;
-    if (typeof panelRow === 'function' && G.party.length) {
-      const a = panelRow(0), b = panelRow(G.party.length - 1);
-      const top = Math.min(a.y, b.y) - 8, bot = Math.max(a.y + a.h, b.y + b.h) + 8;
-      const left = Math.min(a.x, b.x), right = Math.max(a.x + a.w, b.x + b.w) + 14;
-      if (y + 19 > top && y - 19 < bot && x - w / 2 < right && x + w / 2 > left) x = right + w / 2;
-    }
-    return { x, y };
-  }
-  function aimPreview(g) {
-    if (G.state !== 'aim' || G.ultArmed || typeof ptr === 'undefined' || !ptr || ptr.mode !== 'aim') return;
-    const me = G.party[G.active];
-    if (!isMe(me) || me.dead) return;
-    const px = ptr.x - ptr.sx, py = ptr.y - ptr.sy, raw = Math.hypot(px, py);
-    if (raw < PULL_MIN || typeof moveFor !== 'function' || moveFor(Math.min(raw, PULL_MAX)) !== me.P.s2 || me.hp <= MAUL_COST) return;
-    const e = typeof enemyToward === 'function' ? enemyToward(-px / raw, -py / raw) : null;
-    if (!e || e.dead) return;
+  // 還給你 aimed (the engine's ui.aim, a pill by 「目標」): 「預計 N」 (30, or more with 連你們的份)
+  function maulNote(me, mv, e, o) {
+    if (!o.main || mv !== me.P.s2 || me.hp <= MAUL_COST || !e || e.dead) return null;
     let palm = MAUL_COST;
     if (T(me).m6) for (const m of G.party) if (m !== me && !m.dead) palm += Math.min(DRAIN, Math.max(0, m.hp - 1));
     if (T(me).m6) palm = Math.round(palm * DRAIN_K / MAUL_HITS);
@@ -374,41 +341,26 @@
     const plus = clamp01((typeof btNextShare === 'function' ? btNextShare(me, false) : 0) + (ex ? ex.v / 100 : 0) + (e.taken || 0) / 100);
     const weak = typeof btStatus === 'function' && btStatus(me, 'weak') ? 0.5 : 1;
     const sum = MAUL_HITS * Math.max(1, Math.round(palm * (me.dmgMul || 1) * (1 + plus) * weak));
-    const label = '預計 ' + sum + (plus > 0.005 ? '　+' + Math.round(plus * 100) + '%' : '');
-    g.font = '900 26px ' + (typeof FONT !== 'undefined' ? FONT : 'sans-serif');
-    const w = g.measureText(label).width + 26, P = pillPos(e, w);
-    rrPath(g, P.x - w / 2, P.y - 19, w, 38, 14); g.fillStyle = 'rgba(16,14,12,0.88)'; g.fill();
-    g.lineWidth = 2; g.strokeStyle = GOLD; g.stroke();
-    if (typeof text === 'function') text(label, P.x, P.y + 1, 26, GOLD, 'center', 900);
+    return { text: '預計 ' + sum + (plus > 0.005 ? '　+' + Math.round(plus * 100) + '%' : ''), color: GOLD };
   }
-  const QUIET = { hub: 1, intro: 1, jump: 1, story: 1 };
-  function drawOverlay(g) {
-    if (typeof G === 'undefined' || !G || !G.battle || QUIET[G.state] || typeof panelRow !== 'function') return;
-    const now = performance.now(), dim = typeof partyDim !== 'undefined' ? partyDim : 1;
-    G.party.forEach((m, i) => { if (isMe(m) && !m.dead) rowOverlay(g, m, panelRow(i), now, dim); });
-    if (G.act) return;
-    const me = DD.Battle.member(ID);
-    if (me && !me.dead && T(me).m5 && G.state !== 'clear' && G.state !== 'over') { const e = fastest(DD.Battle); if (e) reticle(g, e, now); }
-    aimPreview(g);
-  }
-  function overlayTick() {
-    if (typeof G === 'undefined' || !G || !G.battle || QUIET[G.state]) return;
-    if (!G.party || !G.party.some(isMe)) return;
-    FX.draw(drawOverlay, 1e-4, { layer: 'screen' });   // one frame; added again on the next update
-  }
+  let fxReg = false;
   function registerFx() {
-    if (!fxOn()) return;
-    if (typeof FX.defAct === 'function') for (const k in ACTS) FX.defAct(k, ACTS[k]);
+    if (fxReg || !fxOn() || typeof FX.defAct !== 'function') return;
+    fxReg = true;
+    for (const k in ACTS) FX.defAct(k, ACTS[k]);
     if (FX.sfxStyle) Object.assign(FX.sfxStyle, { miPat: 'punch', miSweep: 'whoosh', miMaul: 'punch', miNight: 'hit_heavy' });
-    if (Array.isArray(FX.onUpdate) && typeof FX.draw === 'function') FX.onUpdate.push(overlayTick);
   }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', registerFx); else setTimeout(registerFx, 0);
+  // 檔案是 defer 載入：跑到這裡時 readyState 已經是 interactive，但 FX（js/fx/*）還沒跑。以前用 setTimeout(0)，
+  // 計時器有時搶在 FX 之前，登記就整個跳過，招式演出掉回通用版（12/22 蜜姊大招多出一條白線就是這樣）。
+  // 改成等 DOMContentLoaded（所有 defer 檔跑完才發）；每場開打（init）再補一次。
+  if (document.readyState === 'complete') setTimeout(registerFx, 0); else document.addEventListener('DOMContentLoaded', registerFx);
 
   // ---- the kit ---------------------------------------------------------------------------------------------------
   DD.kits.mi = {
     id: ID, name: '蜜姊', glyph: '蜜', color: COL, ears: 'bear', spd: 6.0, hp: 50,
     passive: { name: '別碰我的人', desc: '平靜時，敵人每出手一次，她回敬 4。掉血就生氣，補滿或放完大招就平靜；只有生氣時她才集能量' },
-    basic: { name: '拍拍', color: '#ffd2a6', area: 'single', anim: 'miPat', dmg: PAT, en: 25, desc: '打一隻 9' },
+    // 能量 12/22：拍拍 25→30（生氣時點一下集能量最快，跟還給你錯開）
+    basic: { name: '拍拍', color: '#ffd2a6', area: 'single', anim: 'miPat', dmg: PAT, en: 30, desc: '打一隻 9' },
     s1: { name: '收拾乾淨', color: '#ffb36b', area: 'all', anim: 'miSweep', dmg: SWEEP, side: SWEEP, en: 30, desc: '每隻敵人各 6；生氣時打兩輪',
       start(A) { A.angry = !!A.member.ks.angry; },  // decided as it starts
       strikes(A) {
@@ -419,10 +371,10 @@
       can(m) { return m.hp > MAUL_COST || '血不夠'; },
       start(A, B) {
         const me = A.member, calm = !me.ks.angry;
-        let paid = B.cost(me, MAUL_COST);
+        let paid = B.cost(me, MAUL_COST, { tag: '自己扣' });
         if (T(me).m6) {                             // 連你們的份: each teammate gives 3 (never knocked down by it)
           let drawn = 0;
-          for (const m of B.living()) if (m !== me) drawn += B.cost(m, DRAIN);
+          for (const m of B.living()) if (m !== me) drawn += B.cost(m, DRAIN, { tag: '自己扣' });
           A.drained = drawn;
           A.palm = Math.round((paid + drawn) * DRAIN_K / MAUL_HITS);
         } else A.palm = paid;
@@ -438,7 +390,9 @@
         if (fxOn()) FX.motes(G.hero.x, G.hero.y - HERO_R, 10, '#f3ead8', { r: 40, up: 0.6, life: 1.2 });
       } },
     entry: { name: '有我在', kind: 'taunt', v: GUARD, desc: '開戰後敵人第一次出手整串改打她，她回敬 12' },
+    noShield: m => !!(m.ks.T && m.ks.T.m5),        // 不准補我: the team's shield goes past her (the engine and the 閃擋圈 numbers ask this)
     init(m) {
+      registerFx();
       m.ks.T = talents();
       m.ks.angry = false; m.ks.lock = null; m.ks.face = !!m.ks.T.m2; m.ks.faceMore = 0;
       m.ks.refuseHeal = !!m.ks.T.m5;               // for other kits: heals that pick a teammate should skip her
@@ -447,7 +401,14 @@
     on: {
       battleStart(c) { const k = c.self.ks; k.angry = false; k.lock = null; k.guard = 0; k.guardOn = null; k.said = {}; },
       energy(c) { if (c.member === c.self && !c.self.ks.angry) c.amount = 0; },   // calm: no energy at all
-      dmgIn(c) { lastIn.target = c.target; lastIn.kind = c.kind; lastIn.enemy = c.enemy || null; },
+      healIn(c, B) { if (c.target === c.self && T(c.self).m5) refuse(c.self, c, B); },   // 不准補我
+      foeHitDone(c, B) {                            // 我看到了: an angry block — the half she kept off counts as well (+2 a point)
+        const me = c.self;                          // 12/22: before, a shield counted but her own block did not
+        if (c.member !== me || c.kind !== 'block' || !T(me).m3 || !me.ks.angry || me.dead) return;
+        const bt = typeof BLOCK_TAKEN === 'number' && BLOCK_TAKEN > 0 ? BLOCK_TAKEN : 0.5;
+        const kept = Math.max(0, Math.round((c.total || 0) * (1 / bt - 1)));
+        if (kept > 0) B.energy(me, kept * HIT_EN, { why: 'block' });
+      },
       hurt(c, B) {
         const me = c.self;
         if (c.target === me) { loss(me, c.amount, c.source, c.enemy, B); return; }
@@ -462,19 +423,15 @@
         me.ks.lock = c.target;
         setAngry(me, true, B);
       },
-      heal(c, B) {
+      heal(c, B) {                                  // (with 不准補我 a heal never gets here: healIn turned it down)
         const me = c.self;
-        if (c.target !== me) return;
-        if (T(me).m5) { refuse(me, c, B); return; }   // 不准補我
-        if (me.hp >= me.maxHp) setAngry(me, false, B);
+        if (c.target === me && me.hp >= me.maxHp) setAngry(me, false, B);
       },
       shield(c, B) {                                // 不准補我: her share of a new shield goes out as damage instead
         const me = c.self;
-        if (!T(me).m5 || !(c.amount > 0)) return;
-        const share = Math.round(c.amount / 3);
-        if (share <= 0) return;
-        B.G.shield = Math.max(0, B.G.shield - share);
-        convert(me, share * 2, B);
+        if (!T(me).m5 || !(c.amount > 0) || me.dead) return;
+        const share = B.removeShield(Math.round(c.amount / 3), { by: me });
+        if (share > 0) convert(me, share * 2, B);
       },
       entry(c) { if (c.member === c.self) c.self.ks.guard = Math.round(GUARD * (c.mult || 1)); },
       enemyAct(c) {
@@ -510,6 +467,11 @@
       tag(m) { return m.ks.angry ? { text: '生氣', color: mixHex(ANGRY, ANGRY_HI, slowPulse(performance.now())) } : { text: '平靜', color: CALM }; },
       energyLock(m) { return !m.ks.angry && m.en < (typeof ENERGY_MAX !== 'undefined' ? ENERGY_MAX : 100); },   // full stays gold
       ring(m) { return T(m).m2 ? { n: m.ks.face ? 1 : 0, max: 1, color: GOLD } : null; },
+      frame(m, now) { return rowFrame(m, now); },
+      energyColor(m) { return rowEnergy(m); },
+      row(m, g, R, now) { rowExtras(m, g, R, now); },
+      foeMark(e, m) { return markOn(e, m); },
+      aim(m, mv, e, o) { return maulNote(m, mv, e, o); },
     },
   };
 })();

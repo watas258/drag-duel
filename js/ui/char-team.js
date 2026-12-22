@@ -8,7 +8,7 @@
 (() => {
   const cx = DD.cx, h = cx.h, P = DD.Profile;
   const M = id => DD.data.meta[id];
-  const canFight = id => !!M(id) && P.owned(id) && M(id).fight === true;
+  const canFight = id => !!M(id) && P.owned(id) && !cx.notYet(id);
 
   cx.screen('team', (root, frame) => {
     frame.classList.add('cx-teamframe');
@@ -60,8 +60,8 @@
       return h('div.cx-anchor-col', null, el, h('p.cx-anchor-lbl', null, '壓陣'));
     }
     function stripCard(id) {
-      const m = M(id), w = placeOf(id), next = m.fight === 'next';
-      const tag = w === 'anchor' ? '壓陣' : w != null ? '出戰' : next ? '下一章開放' : null;
+      const m = M(id), w = placeOf(id), next = cx.notYet(id);
+      const tag = w === 'anchor' ? '壓陣' : w != null ? '出戰' : next ? cx.NOT_YET : null;
       return h('div.cx-scard' + (w != null ? '.is-used' : '') + (next ? '.is-next' : ''), { 'data-id': id, 'data-who': id, '--c': m.color, role: 'button', tabindex: '0', 'aria-label': m.name },
         h('div.cx-scard-pic', null, cx.pic(id, 160)),
         h('p.cx-scard-name', null, m.name),
@@ -135,7 +135,7 @@
       }
       if (!id) return;
       if (src.dataset.id == null) { takeOut(id); return; }   // a slot / the anchor: take them off
-      if (M(id).fight === 'next') { cx.toast(root, M(id).name + '下一章才能上場。'); cx.sfx('ui_error'); return; }
+      if (cx.notYet(id)) { cx.toast(root, cx.notYetWhy(id), 'err'); cx.sfx('ui_error'); return; }
       if (placeOf(id) != null) { takeOut(id); return; }
       const j = slots.indexOf(null);
       if (j >= 0) { putIn(id, j); return; }
@@ -146,7 +146,7 @@
       const id = src.dataset.who, t = document.elementFromPoint(x, y), tgt = t && t.closest('[data-slot],[data-anchor],.cx-shelf');
       if (!tgt) return false;
       if (tgt.dataset.slot != null) {
-        if (M(id).fight === 'next') { cx.toast(root, M(id).name + '下一章才能上場。', 'err'); return false; }
+        if (cx.notYet(id)) { cx.toast(root, cx.notYetWhy(id), 'err'); return false; }
         putIn(id, +tgt.dataset.slot); return true;
       }
       if (tgt.dataset.anchor) return toAnchor(id);

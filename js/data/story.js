@@ -18,10 +18,6 @@ const CAST = {
   chair: { name: '主委', color: '#DADDE0', ears: 'round', look: 'qi' },          // 齊叔, as the residents call him
 };
 CAST.shi = CAST.ashi;
-// ---- a field rule chapter one needs; B0 / K3 may define it properly (this never overwrites theirs) ----------
-if (typeof RULES !== 'undefined' && !RULES.alarm) {
-  RULES.alarm = { name: '警報', color: '#F07A2A', desc: '防盜警報一直在響。每 12 秒，有空位就從門口補一隻快爪，一波最多兩隻。打警報器一下就壞。' };
-}
 // ---- the time album: a page per chapter, a photo per node --------------------------------------------------
 // Node fields (see _notes/build_contract.md §3): id name blurb pre post waves rule boss party guest unlock rewards frag recLv
 // M2 adds: cap (the handwriting under the photo), sum { pre, post } (what a skipped part was about),
@@ -34,7 +30,7 @@ const CHAPTERS = [
     intro: '颱風夜。路燈一盞一盞熄掉。', nodes: [
     { id: 'p-1', name: '停住的一秒', cap: '3:17', kind: 'typhoon', place: '颱風夜的巷口', recLv: 1, party: ['ashi'],
       blurb: '颱風夜，三點十七分。天上掉下來一個發光的東西。他醒來的時候，世界壞掉了。',
-      waves: [['claw', 'claw']],
+      waves: [['claw_p'], ['claw_p', 'claw_p']],                  // 跟 K3 的 js/data/waves.js 一樣（戰鬥以那邊為準）
       pre: [
         ['', '颱風夜。雨是橫著下的。'],
         ['', '機車停在騎樓底下。外送單上的地址，被雨泡到看不清楚。'],
@@ -65,7 +61,7 @@ const CHAPTERS = [
       first: { exp: 40, items: { key_watch: 1, key_slip: 1 } }, replay: { exp: 20, items: { food_noodle: 1 } },
       frag: ['餘秒', '這兩個時間之間，多出一段沒辦法歸檔的時間。長度不明。'],
       card: { no: 'D-0317-01', in: '03:17:00', out: '03:17:01', act: '待校正' } },
-    { id: 'p-2', name: '數到三', cap: '一、二、三', kind: 'street', place: '雨裡的騎樓', recLv: 1, party: ['mi'],
+    { id: 'p-2', name: '數到三', cap: '一、二、三', kind: 'street', place: '雨裡的騎樓', recLv: 1, party: ['mi'], unlock: ['mi'],
       blurb: '外面那些打完了，他還停不下來。有人站到他面前。',
       waves: [['wildshi']],
       pre: [
@@ -112,7 +108,7 @@ const CHAPTERS = [
       first: { exp: 60, items: { food_noodle: 2, key_lid: 1 } }, replay: { exp: 30, items: { food_noodle: 1 } },
       frag: ['數到三', '偏差對象出現攻擊反應，由旁人出聲數數「一、二、三」中止。'],
       card: { no: 'D-0317-02', in: '03:17:01', out: '——', act: '紀錄。這個方法不在本局手冊裡。' } },
-    { id: 'p-3', name: '出門', cap: '雨小了一點', kind: 'street', place: '去超市的路上', recLv: 2, party: ['ashi', 'mi', 'qing'],
+    { id: 'p-3', name: '出門', cap: '雨小了一點', kind: 'street', place: '去超市的路上', recLv: 1, party: ['ashi', 'mi', 'qing'], unlock: ['qing'],
       blurb: '醒來第二天。他說，他不要一個人待在這裡。',
       waves: [['claw', 'claw'], ['bite'], ['stomp']],
       pre: [
@@ -148,8 +144,7 @@ const CHAPTERS = [
         ['', '蜜姊簽完，在名字後面多寫了一個「＋\u20601」。'],
         ['', '阿拾伸手要拿筆。她已經把本子闔上了。'],
         ['', '雨小了一點。三個人走進那條認不出來的街。', { scene: 'street', place: '去超市的路上' }],
-        ['sys', '晴哥補過的人，下一下會比較痛。蜜姊平靜時不集能量，掉血才開始集。'],
-        ['sys', '晴哥加入了隊伍。'],
+        ['sys', '這一趟，晴哥跟著一起出門。'],
       ],
       post: [
         ['', '超市後門的樓梯間。晴哥說要先看看後門安不安全。他關掉手電筒，按下無線電。', { scene: 'market', place: '超市後門' }],
@@ -170,7 +165,7 @@ const CHAPTERS = [
   ] },
   { n: '第一章', name: '超市', era: '現代', sub: '現代・南邊那間超市', color: '#F2B45A', scene: MODERN,
     intro: '樓裡的罐頭吃完了。南邊那間超市，聽說貨架還沒被搬空。去的路上要打，回來的路上也要打。', nodes: [
-    { id: 'c1-1', name: '卡住的自動門', cap: '門開一半，一直想關', kind: 'market', place: '超市門口', recLv: 3,
+    { id: 'c1-1', name: '卡住的自動門', cap: '門開一半，一直想關', kind: 'market', place: '超市門口', recLv: 2,
       blurb: '超市的自動門卡在一半，一直在抖。門口躺著幾隻，身上還有藍色的火。',
       waves: [['claw', 'claw'], ['bite', 'claw', 'bite']],
       pre: [
@@ -201,7 +196,7 @@ const CHAPTERS = [
       first: { exp: 120, items: { food_can: 2, mat_tape: 3, photo_old: 1 } }, replay: { exp: 60, items: { food_noodle: 2 } },
       frag: ['自動門', '現場自動門反覆開關，計 1906 次。期間有廣播「歡迎光臨」。廣播系統颱風當晚已經斷電。'],
       card: { no: 'D-1-01', in: '14:20:05', out: '14:20:05', act: '不處理' } },
-    { id: 'c1-2', name: '冷凍櫃那一排', cap: '燈一閃一閃', kind: 'market', place: '冷凍櫃走道', recLv: 5, rule: 'alarm',
+    { id: 'c1-2', name: '冷凍櫃那一排', cap: '燈一閃一閃', kind: 'market', place: '冷凍櫃走道', recLv: 3, rule: 'alarm',
       guest: 'zhong', unlock: ['zhong'],
       blurb: '防盜警報一直在響。走道深處，有人一拳一隻。',
       waves: [['claw', 'bite', 'claw'], ['bite', 'stomp', 'bite'], ['claw', 'stomp', 'claw']],
@@ -212,11 +207,11 @@ const CHAPTERS = [
         ['', '每倒下一隻，她的拇指就按一下拳頭上的東西。喀。'],
         ['mi', '要幫忙嗎？'],
         ['stranger', '警報器先敲掉。'],
-        ['stranger', '每響十二秒，有空位，門口就多進來一隻。一波最多兩隻。我數過了。'],
+        ['stranger', '每響十二秒，門口就多進來一隻。我數過了。'],
       ],
       post: [
         ['mi', '……鐵臂喔。'],
-        ['', '剛剛那一記重踏，她是用左手臂硬擋下來的。老鍾沒答應，也沒說不要。'],
+        ['', '剛剛那一記重踏，她是用左手臂硬擋下來的。她沒答應，也沒說不要。'],
         ['stranger', '兩百一十四。'],
         ['ashi', '什、什麼？'],
         ['stranger', '兩天，在這裡倒下的。'],
@@ -245,7 +240,7 @@ const CHAPTERS = [
       first: { exp: 150, items: { food_bento: 1, mat_tape: 3, photo_old: 1 } }, replay: { exp: 75, items: { food_noodle: 1 } },
       frag: ['計數器', '現場有一具手動計數器，讀數 214，已經歸零。歸零的不是本局。'],
       card: { no: 'D-1-02', in: '15:02:00', out: '15:02:00', act: '不處理' } },
-    { id: 'c1-3', name: '回程的大街', cap: '袋子破了', kind: 'street', place: '回程的大街', recLv: 7,
+    { id: 'c1-3', name: '回程的大街', cap: '袋子破了', kind: 'street', place: '回程的大街', recLv: 4,
       blurb: '提著袋子往回走，雨又變大了。罐頭滾了一地。',
       waves: [['bite', 'claw', 'bite'], ['stomp', 'claw'], ['claw', 'stomp', 'bite']],
       pre: [
@@ -258,7 +253,6 @@ const CHAPTERS = [
         ['ashi', '我、我去撿——'],
         ['mi', '站住。'],
         ['', '馬路中間那罐旁邊，有東西蹲了下來。'],
-        ['sys', '晴哥的大招「排後面」：在跑條上往左拖。趁敵人起手的時候放，那一下會被打斷。'],
       ],
       post: [
         ['', '罐頭撿回來了，一罐一罐塞進外套裡。'],
@@ -273,7 +267,7 @@ const CHAPTERS = [
       first: { exp: 180, items: { food_can: 3, mat_battery: 2, photo_old: 1 } }, replay: { exp: 90, items: { mat_tape: 1 } },
       frag: ['罐頭', '罐頭滾了一地。撿回來的數量，跟掉下去的數量對不上。'],
       card: { no: 'D-1-03', in: '18:47:30', out: '——', act: '待查' } },
-    { id: 'c1-4', name: '大樓門口', cap: '門被撞凹了', kind: 'lobby', place: '大樓門口', recLv: 10, boss: 'back',
+    { id: 'c1-4', name: '大樓門口', cap: '門被撞凹了', kind: 'lobby', place: '大樓門口', recLv: 5, boss: 'back',
       guest: 'qi', unlock: ['qi'],
       blurb: '天黑了。大樓的鐵捲門被撞凹一大塊，門外有東西在哼歌。',
       waves: [['bite', 'claw', 'bite'], ['claw', 'back', 'claw']],
@@ -287,14 +281,13 @@ const CHAPTERS = [
         ['back', '不痛……不痛……'],
         ['mi', '先清門口。'],
         ['', '鐵捲門後面，有人在喊。'],
-        ['sys', '回來的懷裡有一盞小夜燈。燈亮著，大家都會回血，牠也會。要不要先打破，你決定。'],
       ],
       mid: { 1: [
         ['', '碰的一聲，大廳東側的牆塌了一角。牠從缺口擠了進去。'],
         ['chair', '站好！'],
       ] },
       post: [
-        ['', '大廳東側的牆缺了一角，雨從那裡斜斜地灌進來。'],
+        ['', '大廳東側的牆缺了一角，雨從那裡斜斜地灌進來。', { scene: 'lobby', place: '大樓的大廳' }],
         ['', '牠的光一點一點暗掉，像小夜燈被拔掉插頭。'],
         ['', '手又圈了回去。圈住的，還是空的。'],
         ['', '懷裡那盞小夜燈掉在地上。插頭的線，早就斷了。'],

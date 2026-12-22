@@ -7,22 +7,57 @@ for (const id of [...cleared]) if (!NODES.some(N => N.id === id)) cleared.delete
 const nodeOpen = N => !N.locked && (N.k === 0 || cleared.has(N.id) || cleared.has(NODES[N.k - 1].id));
 const albumReal = () => NODES.filter(N => !N.locked);
 function pics() { if (!album.pics) album.pics = NODES.map(makeThumb); return album.pics; }
-// A node's photo: its place (js/render/story.js drawPlace) and what you fight there (the last wave, as
-// silhouettes against the light), with grain and a warm leak in one corner.
+// A node's photo: its place (K3's backdrop, DD.k3.bg — the same one the fight stands in) and what you fight there
+// (the last wave, drawn by K3's DD.foeArt: the zombies, 暴走的阿拾, the boss hugging its night lamp), with grain and a
+// warm leak in one corner. Painted at a backdrop's own size, then shrunk, so lines and lamps keep their weight.
+// Without K3: the older painted place (drawPlace) and silhouettes (drawFoeSil).
+const THUMB_W = 960, THUMB_H = 720;
+// The photo's place: the node's own scene (kind + place name pick K3's variant: 騎樓, 大街, 冷凍櫃, 後門 …).
+function thumbScene(N) {
+  const sc = N.scene || {};
+  return Object.assign({}, sc, { seed: sc.seed != null ? sc.seed : 7 + N.k });
+}
+// Where the last wave stands in the photo: the boss (or the biggest) in the middle and a step back, the rest at the
+// sides; feet on the floor below K3's horizon (0.4 of the height in a landscape backdrop).
+function thumbFoes(g, N, cw, ch) {
+  const waves = uiWaves(N);
+  if (!waves || !waves.length || N.locked) return;
+  const list = waves[waves.length - 1].filter(k => TYPES[k] && !TYPES[k].object).slice(0, 4);
+  if (!list.length) return;
+  const big = k => (TYPES[k].boss ? 1000 : 0) + TYPES[k].r;
+  const mid = list.reduce((a, k, j) => (big(k) > big(list[a]) ? j : a), 0);
+  const order = [list[mid]].concat(list.filter((k, j) => j !== mid));
+  const n = order.length, u = ch / 720;
+  const at = n === 1 ? [[0.5, 0.9]] : n === 2 ? [[0.4, 0.86], [0.64, 0.9]] : n === 3 ? [[0.5, 0.84], [0.22, 0.92], [0.78, 0.9]]
+    : [[0.5, 0.82], [0.2, 0.92], [0.8, 0.9], [0.36, 0.95]];
+  const art = DD.foeArt, put = order.map((k, j) => {
+    const T = TYPES[k], boss = !!T.boss, R = T.r * u * (boss ? 1.68 : n > 3 ? 1.6 : 1.85) * (j === 0 && n > 1 && !boss ? 1.06 : 1);
+    return { k, j, T, R, x: cw * at[j][0], feet: ch * at[j][1], face: at[j][0] < 0.5 ? 1 : -1 };
+  }).sort((a, b) => a.feet - b.feet);             // the farther ones first
+  for (const q of put) {
+    if (q.T.boss) {                              // a warm pool of light behind the boss, so it reads first
+      const gl = g.createRadialGradient(q.x, q.feet - q.R * 1.4, 0, q.x, q.feet - q.R * 1.4, q.R * 3.2);
+      gl.addColorStop(0, 'rgba(255,206,130,0.22)'); gl.addColorStop(1, 'rgba(255,206,130,0)');
+      g.fillStyle = gl; g.fillRect(q.x - q.R * 3.2, q.feet - q.R * 4.6, q.R * 6.4, q.R * 6.4);
+    }
+    let ok = false;
+    try { ok = !!(art && (!art.has || art.has(q.k)) && art.draw(g, q.k, q.x, q.feet - q.R * 0.98, q.R, { t: 2400 + q.j * 700, seed: N.k * 5 + q.j + 1, face: q.face })); }
+    catch (e) { ok = false; }
+    if (!ok) try { drawFoeSil(g, q.k, q.x, q.feet, q.T.boss ? 300 * u : (104 + q.T.r * 1.24) * u); } catch (e) { /* the place is enough */ }
+  }
+}
 function makeThumb(N) {
   const cw = 480, chh = 360, cv = document.createElement('canvas');
   cv.width = cw; cv.height = chh;
   const c = cv.getContext('2d');
-  try { drawPlace(c, N.scene, cw, chh, 0, { still: true }); } catch (e) { c.fillStyle = '#1b252b'; c.fillRect(0, 0, cw, chh); }
-  const waves = uiWaves(N);
-  if (waves && waves.length && !N.locked) {
-    const wave = waves[waves.length - 1].filter(k => TYPES[k]), n = wave.length;
-    const order = wave.map((k, j) => ({ k, j })).sort((a, b) => (TYPES[a.k].boss ? 1 : 0) - (TYPES[b.k].boss ? 1 : 0));
-    order.forEach(({ k, j }) => {
-      const T = TYPES[k], x = cw * (0.5 + (j - (n - 1) / 2) * (n > 3 ? 0.2 : 0.27)), y = chh * (T.boss ? 0.9 : 0.84 + (j % 2 ? -0.04 : 0.02));
-      try { drawFoeSil(c, k, x, y, T.boss ? 150 : 52 + T.r * 0.62); } catch (e) { /* the place is enough */ }
-    });
-  }
+  const bigCv = document.createElement('canvas');
+  bigCv.width = THUMB_W; bigCv.height = THUMB_H;
+  const bg = bigCv.getContext('2d');
+  let k3 = false;
+  try { k3 = !!(DD.k3 && DD.k3.bg && DD.k3.bg.draw(thumbScene(N), bg, THUMB_W, THUMB_H)); } catch (e) { k3 = false; }
+  if (!k3) try { drawPlace(bg, N.scene, THUMB_W, THUMB_H, 0, { still: true }); } catch (e) { bg.fillStyle = '#1b252b'; bg.fillRect(0, 0, THUMB_W, THUMB_H); }
+  try { thumbFoes(bg, N, THUMB_W, THUMB_H); } catch (e) { /* the place is enough */ }
+  c.drawImage(bigCv, 0, 0, cw, chh);
   const r = seeded(N.k * 131 + 7);
   c.fillStyle = 'rgba(255,240,210,0.06)';
   for (let i = 0; i < 700; i++) c.fillRect(r() * cw, r() * chh, 1.6, 1.6);
@@ -37,7 +72,16 @@ function nodeLabel(N) {
   return (m[1] ? '<i class="zh">' + uiEsc(m[1].replace(/-$/, '')) + '</i>' : '') + '<i class="num">' + uiEsc((m[1] && m[1].endsWith('-') ? '-' : '') + m[2]) + '</i>';
 }
 // Open on the page of `dev` (it develops in front of you), or of `at`, or of the next photo to win.
-function openAlbum(dev, at) { DD.UI.open('album', { dev: dev || null, at: at || null }); }
+//   A photo won for the first time whose result was left another way (回據點, 再打一次) hasn't developed in front of
+//   the player yet: album.devPend keeps it, and the next time the album opens on that page it develops then.
+function openAlbum(dev, at) {
+  if (!dev && album.devPend) {
+    const P = DD.Game.node(album.devPend), A = at && DD.Game.node(at);
+    if (P && (!A || A.ci === P.ci)) dev = album.devPend;
+  }
+  if (dev) album.devPend = null;
+  DD.UI.open('album', { dev: dev || null, at: at || null });
+}
 uiScreen('album', 'album', {
   open(o) {
     const cur = albumReal().find(N => !cleared.has(N.id)) || albumReal()[albumReal().length - 1], f = o.dev || o.at;
@@ -125,13 +169,17 @@ uiOn('albumBack', () => DD.UI.close('album'), 'ui_back');
 // ---- a photo's card: what's there, the rule, who you meet, what you get, who goes ----------------------------
 function openNode(N) { DD.UI.open('node', { id: N.id }); }
 // Who goes: the photo's own fixed team (the prologue), or the team you picked (and 阿拾 at the back).
+//   Somebody who can't fight yet (齊叔: no battle kit, 「還不能上場」) never shows here, even from an old save.
+const nodeCanGo = id => !!id && !!(DD.kits && DD.kits[id]) && !(DD.data.meta[id] && DD.data.meta[id].fight !== undefined && DD.data.meta[id].fight !== true);
 function nodeTeam(N) {
   if (N.party) return { ids: N.party.slice(), anchor: null, fixed: true };
-  return { ids: DD.Game.team().filter(Boolean), anchor: DD.Game.anchor(), fixed: false };
+  return { ids: DD.Game.team().filter(nodeCanGo), anchor: DD.Game.anchor(), fixed: false };
 }
+// The field rule a photo's fight really has: the node's own, or the one K3 adds for it (p-1 僵住: DD.data.waveRules).
+const nodeRule = N => { const id = N.rule || (DD.data.waveRules && DD.data.waveRules[N.id]); return (id && (DD.data.rules || RULES)[id]) || null; };
 function renderNode(N) {
   album.node = N;
-  const done = cleared.has(N.id), R = N.rule && RULES[N.rule], waves = uiWaves(N) || [], T = nodeTeam(N);
+  const done = cleared.has(N.id), R = nodeRule(N), waves = uiWaves(N) || [], T = nodeTeam(N);
   $('nodePic').style.backgroundImage = 'url(' + pics()[N.k] + ')';
   $('nodeCapt').textContent = N.cap || '';
   $('nodeChap').innerHTML = uiEsc(N.ch.n) + '　' + nodeLabel(N) + '　' + uiEsc(N.scene.era + '・' + N.scene.name);
@@ -174,5 +222,16 @@ DD.bus.on('ui:close', e => { if ((e.name === 'team' || e.name === 'char') && DD.
 uiScreen('node', 'node', { open(o) { const N = DD.Game.node(o.id); if (N) renderNode(N); } });
 $('nodeBack').innerHTML = uiIcon('close');
 uiOn('nodeBack', () => DD.UI.close('node'), 'ui_back');
-uiOn('nodeGo', () => { const N = album.node; uiFlash(); DD.Game.startNode(N.id, cleared.has(N.id) ? { retry: true } : {}); }, 'ui_confirm');
+uiOn('nodeGo', () => {
+  const N = album.node, again = cleared.has(N.id);
+  // 老鍾 is in and the team screen hasn't been shown yet (straight from 1-2's album to the next photo): pick the
+  // three first, with its one card; its 「出門」 goes on into this photo.
+  if (!N.party && cleared.has('c1-2') && !tut.seen.team && DD.UI.has('team')) {
+    if (typeof hubTeamNext !== 'undefined') hubTeamNext = false;
+    DD.UI.open('team', { thenNode: N.id, retry: again });
+    setTimeout(() => { if (!(DD.UI.top() === 'team' && tutOnce('team'))) tutMark('team'); }, 320);
+    return;
+  }
+  uiFlash(); DD.Game.startNode(N.id, again ? { retry: true } : {});
+}, 'ui_confirm');
 uiOn('nodeFromStory', () => { const N = album.node; uiFlash(); DD.Game.startNode(N.id, {}); }, 'ui_confirm');

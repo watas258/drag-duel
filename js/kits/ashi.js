@@ -13,9 +13,16 @@
   const HOLD_CUT = -0.2, HOLD_REGEN = 3, HOLD_CAP = 15;   // 撐住：全隊少痛 20%；敵人出手有人掉血，他回 3（每波最多 15）
   const BEAT_DMG = 0.6, BEAT_DMG_MAX = 0.48, BEAT_SPD = 0.3, BEAT_SPD_MAX = 0.24;   // 心跳：每少 1% 血 +0.6% 傷害、+0.3% 跑條
   const BITE_MAX = 6;                              // 咬牙：每招最多回 6
-  const BITE_AUTO = true;                          // 咬牙也算自動打出去的傷害（硬接回打、蜜姊回敬…），一下算一次
+  const BITE_AUTO = true;                          // 咬牙也算自動打出去的傷害（硬接回打、蜜姊回敬…）
+  // 自動打出去的那些，一次敵人出手（或一個回合）裡每人合計最多回 6（12/22：以前一下算一次、每下至少 1，回敬一多就變成持續補血）
   const BITE_OFF = { 'p-1': true, 'p-2': true };   // 序章：出門前晴哥打了那一針，咬牙才亮
   const POUR_BASE = 16, POUR_K = 0.4, POUR_TEAM = 0.2, POUR_SLIDE = 110;   // 不管了
+  // 只剩他一個人時，不管了留四分之一的血（12/22：倒到剩 1 又沒人補，下一下必倒，等於自殺）
+  const POUR_SOLO_KEEP = 0.25;
+  function pourKeep(me) {
+    const alone = !(G.party || []).some(m => m !== me && !m.dead && !m.anchored);
+    return alone ? Math.max(1, Math.round(me.maxHp * POUR_SOLO_KEEP)) : 1;
+  }
   const TAU = Math.PI * 2;
 
   const clamp01 = v => (v < 0 ? 0 : v > 1 ? 1 : v);
@@ -54,12 +61,13 @@
     if (!(hp > 0) || hp > half) return 0;
     return 0.1 + 0.15 * clamp01(1 - (hp - 1) / Math.max(1, half - 1));   // 10% at half, 25% at 1 hp
   }
-  function bite(self, who, dealt, hpAt, B) {
+  function bite(self, who, dealt, hpAt, B, cap) {
     if (!self.ks.bite || !who || who.dead || who.anchored || who.guest || !(dealt > 0)) return 0;
     if (!B.G.party.includes(who)) return 0;
     const s = biteShare(hpAt, who.maxHp);
     if (!s) return 0;
-    const n = Math.min(BITE_MAX, Math.max(1, Math.round(dealt * s)));
+    const n = Math.min(BITE_MAX, cap == null ? BITE_MAX : cap, Math.max(1, Math.round(dealt * s)));
+    if (!(n > 0)) return 0;
     const got = B.heal(who, n, { from: self, tag: '咬牙' });
     if (got > 0) biteFx(self, who);
     return got;
@@ -131,7 +139,7 @@
     const say = u.off ? '滑開了　放開重來' : ready ? '放開！' : '按住…';
     if (typeof outlined === 'function') outlined(say, u.x, u.y - r - 34, 34, u.off ? '#c9c1ad' : ready ? HELMET : '#f3ead8');
     if (!u.off) {                                  // what it will do: every enemy, every teammate
-      const poured = Math.max(0, me.hp - 1), base = POUR_BASE + Math.round(poured * POUR_K);
+      const keep = pourKeep(me), poured = Math.max(0, me.hp - keep), base = POUR_BASE + Math.round(poured * POUR_K);
       for (const e of B.row()) {
         const n = pourHit(me, e, base), down = n >= e.hp;
         if (typeof outlined === 'function') {
@@ -142,7 +150,7 @@
       if (typeof panelRow === 'function' && typeof outlined === 'function') B.party().forEach((m, i) => {
         if (m.dead) return;
         const R = panelRow(i), y = R.y + R.h / 2;
-        const t = m === me ? '剩 1' : '-' + Math.min(Math.round(poured * POUR_TEAM), Math.max(0, m.hp - 1));
+        const t = m === me ? '剩 ' + Math.min(me.hp, keep) : '-' + Math.min(Math.round(poured * POUR_TEAM), Math.max(0, m.hp - 1));
         outlined(t, R.x + R.w + 14, y, 26, m === me ? HEART : '#ffb3c4', 'left');
       });
     }
@@ -278,94 +286,56 @@
     g.beginPath(); for (const k of [-2.5, 1.5]) { g.moveTo(k, -6); g.lineTo(k, -1); } g.moveTo(-7, 1); g.lineTo(-2, 2); g.stroke();
     g.restore();
   }
-  function rowOverlay(g, m, R, now, dim) {
-    const cy = R.y + R.h / 2, ax = R.x + 38, ay = cy, bt = beat(m, now);
-    g.globalAlpha = dim;
-    if (pctOf(m) <= 0.3 && !(m.hpFlash > 0)) {    // low hp is him getting stronger, not a warning: his bar beats pink
-      const w = R.w - 132, v = Math.max(12, w * pctOf(m));
-      rrPath(g, R.x + 76, cy - 4, v, 12, 6); g.fillStyle = mixHex(HEART, HEART_HI, bt); g.fill();
-    }
+  // ---- on his status bar (the engine's ui.row / ui.hpColor: drawn in the row's own dimming) -------------------------
+  function rowExtras(m, g, R, now) {
+    const cy = R.y + R.h / 2, ax = R.x + 38, ay = cy, bt = beat(m, now), a0 = g.globalAlpha;
     for (let k = 0; k < (m.ks.brace || 0); k++) { const a = -Math.PI * 0.75 + k * 0.42; fist(g, ax + Math.cos(a) * 33, ay + Math.sin(a) * 33, 0.95); }
     if (pctOf(m) < 0.999 && bt > 0.05) {          // the heart on the gold pill gives a small beat
-      g.globalAlpha = dim * bt * 0.7; g.lineWidth = 2; g.strokeStyle = HEART;
+      g.globalAlpha = a0 * bt * 0.7; g.lineWidth = 2; g.strokeStyle = HEART;
       g.beginPath(); g.arc(R.x + 18, ay + 26, 9 + 9 * bt, 0, TAU); g.stroke();
     }
-    if (m.ks.braceFx > 0) {                         // 硬接 just set: the two fists light up
-      const k = m.ks.braceFx / 0.6;
-      g.globalAlpha = dim * k; g.lineWidth = 3; g.strokeStyle = '#fff3d6';
-      for (let j = 0; j < BRACE_N; j++) { const a = -Math.PI * 0.75 + j * 0.42; g.beginPath(); g.arc(ax + Math.cos(a) * 33, ay + Math.sin(a) * 33, 9 + 10 * (1 - k), 0, TAU); g.stroke(); }
+    const fx = (now - (m.ks.braceAt || 0)) / 600;  // 硬接 just set: the two fists light up
+    if (fx >= 0 && fx < 1) {
+      const k = 1 - fx;
+      g.globalAlpha = a0 * k; g.lineWidth = 3; g.strokeStyle = '#fff3d6';
+      for (let j = 0; j < BRACE_N; j++) { const a = -Math.PI * 0.75 + j * 0.42; g.beginPath(); g.arc(ax + Math.cos(a) * 33, ay + Math.sin(a) * 33, 9 + 10 * fx, 0, TAU); g.stroke(); }
     }
-    g.globalAlpha = 1;
+    g.globalAlpha = a0;
   }
-  // 追打 aimed: how many blows (×1–×4), what it should come to, and the gold +N% (only while aiming)
-  // where the aim pill goes: under the engine's 「目標」, pushed right if it would sit on the status bars
-  function pillPos(e, w) {
-    let x = e.x;
-    const y = e.y + e.r * 1.08 + 96;
-    if (typeof panelRow === 'function' && G.party.length) {
-      const a = panelRow(0), b = panelRow(G.party.length - 1);
-      const top = Math.min(a.y, b.y) - 8, bot = Math.max(a.y + a.h, b.y + b.h) + 8;
-      const left = Math.min(a.x, b.x), right = Math.max(a.x + a.w, b.x + b.w) + 14;
-      if (y + 19 > top && y - 19 < bot && x - w / 2 < right && x + w / 2 > left) x = right + w / 2;
-    }
-    return { x, y };
-  }
-  function aimPreview(g) {
-    const G0 = G;
-    if (G0.state !== 'aim' || G0.ultArmed || typeof ptr === 'undefined' || !ptr || ptr.mode !== 'aim') return;
-    const me = G0.party[G0.active];
-    if (!me || me.id !== ID || me.dead) return;
-    const px = ptr.x - ptr.sx, py = ptr.y - ptr.sy, raw = Math.hypot(px, py);
-    if (raw < PULL_MIN || typeof moveFor !== 'function' || moveFor(Math.min(raw, PULL_MAX)) !== me.P.s2) return;
-    const e = typeof enemyToward === 'function' ? enemyToward(-px / raw, -py / raw) : null;
-    if (!e || e.dead) return;
+  // 追打 aimed (the engine's ui.aim, a pill by 「目標」): how many blows (×1–×4), what it should come to, and the gold +N%
+  function chaseNote(me, mv, e, o) {
+    if (!o.main || mv !== me.P.s2 || !e || e.dead) return null;
     const n = chaseCount(e), ex = typeof btStatus === 'function' ? btStatus(e, 'expose') : null;
     const share = (typeof btNextShare === 'function' ? btNextShare(me, false) : 0) + beatDmg(me) + (ex ? ex.v / 100 : 0) + (e.taken || 0) / 100;
     const plus = clamp01(share), weak = typeof btStatus === 'function' && btStatus(me, 'weak') ? 0.5 : 1;
     let sum = 0;
     for (let j = 0; j < n; j++) sum += Math.max(1, Math.round((j ? CHASE_MORE : CHASE_FIRST) * (me.dmgMul || 1) * (1 + plus) * weak));
-    const label = '×' + n + '　預計 ' + sum + (plus > 0.005 ? '　+' + Math.round(plus * 100) + '%' : '');
-    g.font = '900 26px ' + (typeof FONT !== 'undefined' ? FONT : 'sans-serif');
-    const w = g.measureText(label).width + 26, P = pillPos(e, w);
-    rrPath(g, P.x - w / 2, P.y - 19, w, 38, 14); g.fillStyle = 'rgba(16,14,12,0.88)'; g.fill();
-    g.lineWidth = 2; g.strokeStyle = '#F6D365'; g.stroke();
-    if (typeof text === 'function') text(label, P.x, P.y + 1, 26, '#F6D365', 'center', 900);
+    return { text: '×' + n + '　預計 ' + sum + (plus > 0.005 ? '　+' + Math.round(plus * 100) + '%' : ''), color: '#F6D365' };
   }
   function chaseCount(e) { const p = e.hp / e.maxHp; return 1 + LINES.filter(q => p < q).length; }
-  const QUIET = { hub: 1, intro: 1, jump: 1, story: 1 };
-  function drawOverlay(g) {
-    if (typeof G === 'undefined' || !G || !G.battle || QUIET[G.state] || typeof panelRow !== 'function') return;
-    const now = performance.now(), dim = typeof partyDim !== 'undefined' ? partyDim : 1;
-    G.party.forEach((m, i) => { if (m.id === ID && !m.dead) rowOverlay(g, m, panelRow(i), now, dim); });
-    if (!G.act) aimPreview(g);
-  }
-  let lastT = 0;
-  function overlayTick() {
-    if (typeof G === 'undefined' || !G || !G.battle || QUIET[G.state]) return;
-    const me = G.party && G.party.find(m => m.id === ID);
-    if (!me) return;
-    const now = performance.now(), dt = Math.min(0.1, (now - (lastT || now)) / 1000); lastT = now;
-    if (me.ks.braceFx > 0) me.ks.braceFx = Math.max(0, me.ks.braceFx - dt);
-    FX.draw(drawOverlay, 1e-4, { layer: 'screen' });   // one frame; added again on the next update
-  }
+  let fxReg = false;
   function registerFx() {
-    if (!fxOn()) return;
-    if (typeof FX.defAct === 'function') for (const k in ACTS) FX.defAct(k, ACTS[k]);
+    if (fxReg || !fxOn() || typeof FX.defAct !== 'function') return;
+    fxReg = true;
+    for (const k in ACTS) FX.defAct(k, ACTS[k]);
     if (FX.sfxStyle) Object.assign(FX.sfxStyle, { ashiSwing: 'punch', ashiBrace: 'hit_heavy', ashiChase: 'punch', ashiPour: 'hit_heavy' });
-    if (Array.isArray(FX.onUpdate) && typeof FX.draw === 'function') FX.onUpdate.push(overlayTick);
   }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', registerFx); else setTimeout(registerFx, 0);
+  // 檔案是 defer 載入：跑到這裡時 readyState 已經是 interactive，但 FX（js/fx/*）還沒跑。以前用 setTimeout(0)，
+  // 計時器有時搶在 FX 之前，登記就整個跳過，招式演出掉回通用版（12/22 蜜姊大招多出一條白線就是這樣）。
+  // 改成等 DOMContentLoaded（所有 defer 檔跑完才發）；每場開打（init）再補一次。
+  if (document.readyState === 'complete') setTimeout(registerFx, 0); else document.addEventListener('DOMContentLoaded', registerFx);
 
   // ---- the kit ---------------------------------------------------------------------------------------------------
   DD.kits.ashi = {
     id: ID, name: '阿拾', glyph: '拾', color: COL, ears: 'ashi', spd: 5.4, hp: 50,
     passive: { name: '撐住', desc: '他出戰時全隊少痛 20%；敵人出手有人真的掉血，他回 3（每波最多 15）' },
     passive2: { name: '心跳', desc: '血越少，打越痛、跑越快；剩五分之一血到頂（傷害 +48%、跑條 +24%）' },
-    basic: { name: '亂揮', color: '#cfe3ec', area: 'single', anim: 'ashiSwing', dmg: 9, en: 25, desc: '打一隻 9' },
+    // 能量（12/22 試玩調整）：點一下 25→30、追打 35→25，打得最痛的招集得最慢，普攻才有理由用
+    basic: { name: '亂揮', color: '#cfe3ec', area: 'single', anim: 'ashiSwing', dmg: 9, en: 30, desc: '打一隻 9' },
     s1: { name: '硬接', color: HELMET, area: 'single', anim: 'ashiBrace', dmg: 6, en: 30,
       desc: '打 6；之後我方沒閃開，他回打 6，最多 2 次（到他下次出手為止）',
-      end(A) { A.member.ks.brace = BRACE_N; A.member.ks.braceFx = 0.6; } },
-    s2: { name: '追打', color: '#ff9f7f', area: 'single', anim: 'ashiChase', dmg: CHASE_FIRST, en: 35,
+      end(A) { A.member.ks.brace = BRACE_N; A.member.ks.braceAt = performance.now(); } },
+    s2: { name: '追打', color: '#ff9f7f', area: 'single', anim: 'ashiChase', dmg: CHASE_FIRST, en: 25,
       desc: '先打一下 9；敵人的血每低過一條線（75%、50%、25%），再追一下 6',
       strikes(A) {                                 // decided once, as it starts; a target that drops loses the rest
         const e = A.target;
@@ -373,20 +343,22 @@
         return A.anim.hit.slice(0, chaseCount(e)).map((t, j) => ({ t, e, dmg: j ? CHASE_MORE : CHASE_FIRST }));
       } },
     ult: { name: '不管了', mode: 'ashiPour', hold: 1, anim: 'ashiPour', color: '#ff8fa3', dmg: POUR_BASE,
-      desc: '按住一秒放開：血倒到剩 1，敵人全體各挨 16＋倒掉血量的四成；隊友各扣兩成（不會倒）',
+      desc: '按住一秒放開：血倒到剩 1，敵人全體各挨 16＋倒掉血量的四成；隊友各扣兩成（不會倒）。只剩他一個時留四分之一的血',
       start(A, B) {
-        const me = A.member, poured = Math.max(0, me.hp - 1);
+        const me = A.member, poured = Math.max(0, me.hp - pourKeep(me));
         A.poured = poured; A.perFoe = POUR_BASE + Math.round(poured * POUR_K);
-        if (poured > 0) { B.cost(me, poured, { silent: true }); B.popOn(me, '剩 1', HEART); }
-        for (const m of B.living()) if (m !== me) B.cost(m, Math.round(poured * POUR_TEAM));
+        if (poured > 0) { B.cost(me, poured, { silent: true, tag: '自己扣' }); B.popOn(me, '剩 ' + me.hp, HEART); }
+        for (const m of B.living()) if (m !== me) B.cost(m, Math.round(poured * POUR_TEAM), { tag: '自己扣' });
       },
       dmgFn(A) { return A.perFoe || POUR_BASE; } },
     entry: { name: '嚇醒', kind: 'advance', v: 0.35, desc: '開戰時，他的跑條往前推 35%' },
     anchor: { name: '咬牙', desc: '阿拾在後面守著：血在一半以下的人，打出的傷害會回一點血' },
     init(m, B) {
+      registerFx();
       const N = nodeOf(B);
       m.ks.bite = biteLit(B);
-      m.ks.lite = !!(N && N.id === 'p-1') && !m.anchored;   // 序章第一場：只有點和追打（短拉也算追打），硬接和大招鎖住
+      // 序章第一場和第三場（出門）：只有點和追打（短拉也算追打），硬接和大招鎖住（docs/story/序章新版_醒來到出發.md「這場先鎖住」）
+      m.ks.lite = !!(N && (N.id === 'p-1' || N.id === 'p-3')) && !m.anchored;
       if (m.ks.lite) m.P = Object.assign({}, m.P, { s1: m.P.s2 });
     },
     barRate(m, k) { return k * (1 + beatSpd(m)); },
@@ -423,13 +395,21 @@
       },
       dealt(c, B) {                                // 咬牙 on counters and other hits that land by themselves
         if (!BITE_AUTO || !c.auto || c.A || !c.member) return;
-        bite(c.self, c.member, c.amount, c.member.hp, B);
+        const k = c.self.ks, pool = k.autoBite || (k.autoBite = {}), id = c.member.id, used = pool[id] || 0;
+        if (used >= BITE_MAX) return;
+        const got = bite(c.self, c.member, c.amount, c.member.hp, B, BITE_MAX - used);
+        pool[id] = used + got;
       },
+      enemyAct(c) { c.self.ks.autoBite = {}; },    // the auto-hit 咬牙 pool starts over with every act
+      turn(c) { c.self.ks.autoBite = {}; },
     },
     anchorOn: {
       turn(c, B) { if (!c.self.ks.said && once('anchor')) { c.self.ks.said = true; B.banner('阿拾在後面守著', '點亮的節點照樣有效'); } },
     },
     ui: {
+      hpColor(m, now) { return pctOf(m) <= 0.3 ? mixHex(HEART, HEART_HI, beat(m, now)) : null; },   // low hp makes him stronger: pink, not red
+      row(m, g, R, now) { rowExtras(m, g, R, now); },
+      aim(m, mv, e, o) { return chaseNote(m, mv, e, o); },
       ring(m) { return m.ks.brace > 0 ? { n: m.ks.brace, max: BRACE_N, color: HELMET } : null; },
       barTicks() { return LINES; },
       buffIcon(m) { return pctOf(m) < 0.999 ? { kind: 'heart', color: mixHex(HEART, HEART_HI, beat(m, performance.now())) } : null; },

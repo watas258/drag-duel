@@ -20,14 +20,19 @@
   --serif: "Noto Serif TC", "Source Han Serif TC", "Songti TC", "PMingLiU", serif;
   --sans: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
   --mono: "JetBrains Mono", "Cascadia Mono", Consolas, ui-monospace, monospace;
-  /* one logical pixel: the canvas is 720×1280 (portrait) or 1280×720 (landscape), scaled to fit */
-  --u: min(calc(100vw / 720), calc(100vh / 1280));
+  /* one logical pixel: the canvas is 720×1280 (portrait) or 1280×720 (landscape), scaled to fit.
+     world-core.js (uiFit) writes --u --fw --fh --fx --fy on <html> from innerWidth / innerHeight, the same numbers the
+     canvas uses, so a phone browser's address bar can't push the HTML off the canvas (its 100vh is the bar-hidden
+     height). What's here is only the fallback before that runs: 100dvh where the browser has it, else 100vh. */
+  --vw: 100vw; --vh: 100vh;
+  --u: min(calc(var(--vw) / 720), calc(var(--vh) / 1280));
   --fw: calc(720 * var(--u)); --fh: calc(1280 * var(--u));
-  --fx: calc((100vw - var(--fw)) / 2); --fy: calc((100vh - var(--fh)) / 2);
+  --fx: calc((var(--vw) - var(--fw)) / 2); --fy: calc((var(--vh) - var(--fh)) / 2);
   --ease: cubic-bezier(.2,.8,.2,1);
 }
+@supports (height: 100dvh) { :root { --vw: 100dvw; --vh: 100dvh; } }
 @media (min-aspect-ratio: 21/20) {
-  :root { --u: min(calc(100vw / 1280), calc(100vh / 720)); --fw: calc(1280 * var(--u)); --fh: calc(720 * var(--u)); }
+  :root { --u: min(calc(var(--vw) / 1280), calc(var(--vh) / 720)); --fw: calc(1280 * var(--u)); --fh: calc(720 * var(--u)); }
 }
 
 /* ---- page ---- */
@@ -143,6 +148,7 @@ button { -webkit-tap-highlight-color: transparent; font-family: inherit; color: 
   color: var(--text-2); font: 700 calc(28 * var(--u))/1 var(--sans); letter-spacing: .12em; }
 .tab::after { content: ''; position: absolute; left: 50%; bottom: calc(14 * var(--u)); width: calc(40 * var(--u)); height: calc(4 * var(--u));
   margin-left: calc(-20 * var(--u)); background: var(--lamp); transform: scaleX(0); transition: transform .2s var(--ease); }
+.tab::before { content: ''; position: absolute; top: 0; bottom: 0; left: calc(-10 * var(--u)); right: calc(-10 * var(--u)); }   /* a two-character tab is still a full finger wide */
 .tab.on { color: var(--text); }
 .tab.on::after { transform: none; }
 .tab:disabled { color: var(--text-3); cursor: default; }

@@ -41,9 +41,9 @@ const RULES = {
         B.pop('時間被撥回', c.x, c.y - 52, '#b9c4ff', 30);
       },
     } },
-  // 警報 (chapter one, 1-2). A stand-in so the fight works today: K3 replaces it in js/kits/foes.js
-  // (the alarm itself as a thing you can tap and break, its look and sound).
-  alarm:  { name: '警報', color: '#ff8b6b', desc: '每隔 12 秒，敵人那一排有空位就補進一隻快爪，每波最多 2 隻',
+  // 警報 (chapter one, 1-2; 第一章_超市.md「場地規則 警報」). Every 12 s a 快爪 comes in, only when the enemy row has a free
+  // place (four at most), two a wave at most. js/kits/foes.js replaces this with the full one (the siren you can tap and break).
+  alarm:  { name: '警報', color: '#ff8b6b', desc: '防盜警報一直在響。每 12 秒，那一排有空位就從門口補一隻快爪，一波最多兩隻。打警報器一下就壞。',
     hooks: {
       start(BT) { BT.alarmT = BT_ALARM_T; BT.alarmN = 0; },
       spawn(list, BT) { BT.alarmT = BT_ALARM_T; BT.alarmN = 0; },
@@ -54,6 +54,19 @@ const RULES = {
       },
       hud(BT) { return BT.alarmOff ? '已經壞了' : BT.alarmN >= BT_ALARM_MAX ? '這一波不會再補' : Math.max(1, Math.ceil(BT.alarmT)) + ' 秒後補一隻'; },
     } },
+};
+// The rule banner at the start of a fight says one short line (two at most on a phone); the full desc stays for the
+// pause page. A rule can carry its own `short`; these are for the rules here and the ones js/kits/foes.js replaces.
+const BT_RULE_SHORT = {
+  echo: '閃開時多拿一點能量',
+  quake: '地面隔一陣子震一下，大家在跑條上往回退',
+  gale: '逆風：敵人的跑條跑得比較快',
+  tail: '順風：我們的跑條跑得比較快',
+  tangle: '敵人一出來就被藤蔓纏住，跑條變慢',
+  regen: '錯秒獸每出手一次，就補一點血',
+  rewind: '被打中會被往回撥；出手時被打中，倒數少一秒',
+  alarm: '每 12 秒門口補一隻快爪，敲壞警報器就停',
+  freeze: '先把球拖進「閃」，閃開兩次就能動',
 };
 Object.assign(RULES, DD.data.rules || {});
 DD.data.rules = RULES;                           // the same object: DD.data.rules.alarm = {...} replaces the stand-in

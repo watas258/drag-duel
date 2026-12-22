@@ -14,9 +14,13 @@ DD.data.waves = Object.assign(DD.data.waves || {}, {
   // 第一章「超市」
   'c1-1': [['claw', 'claw'], ['bite', 'claw', 'bite']],
   'c1-2': [['claw', 'bite', 'claw'], ['bite', 'stomp', 'bite'], ['claw', 'stomp', 'claw']],            // 場地：警報；老鍾在場邊自己打
-  'c1-3': [['bite', 'claw', 'bite'], ['stomp', 'claw'], ['claw', 'stomp', 'bite']],
+  'c1-3': [['bite', 'claw', 'bite'], ['stomp', 'claw', 'claw'], ['claw', 'stomp', 'bite']],   // 12/22：第二波多一隻快爪（原本兩隻，太快打完）
   'c1-4': [['bite', 'claw', 'bite'], ['claw', 'back', 'claw']],                                       // 鐵捲門外一波、大廳一波（頭目）；齊叔第二波才在樓梯口
 });
+// 第一章殭屍下手的倍率（js/kits/foes.js 在牠出手時把每一下放大，四捨五入）。一張比一張兇：
+//   1-1 ×1.15（快爪 14、連咬 8+8、重踏 32）、1-2 ×1.3（16、9+9、36）、1-3 與 1-4 ×1.45（17、10+10、41）。
+// 試玩調整（12/22）：照原本的數字，模擬裡不閃不擋、亂按都全勝，閃擋沒有意義。序章不放大；頭目的數字直接寫在 js/kits/foes.js。
+DD.data.foeDmgMul = Object.assign(DD.data.foeDmgMul || {}, { 'c1-1': 1.15, 'c1-2': 1.3, 'c1-3': 1.45, 'c1-4': 1.45 });
 // 節點沒寫 rule 時補上的場地（js/kits/foes.js 在開戰時套用）
 DD.data.waveRules = Object.assign(DD.data.waveRules || {}, { 'p-1': 'freeze' });
 // 戰鬥時改用的背景（相簿和劇情照舊用 node.scene）：序章三的劇情在房間，但這一場打在去超市的路上

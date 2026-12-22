@@ -7,6 +7,9 @@
   const REC_MAX = 45, REC_TICKS = [15, 30], REC_HOT = 30, CHECKUP = 15;
   const HEAL_ALL = 8, HEAL_LOW = 16, FULL_SHIELD = 8, SHOT_HEAL = 20, SHOT_EXPOSE = 40, LEND_COST = 8, LEND_PCT = 60;
   const QUEUE_PUSH = 0.4, QUEUE_DRAG = 80, CALM_EXPOSE = 30, BOOM_BASE = 10, BOOM_MAX = 32, DRAW_STEP = 10, DRAW_MAX = 3, SHARP_MIN = 15;
+  // 12/22 試玩調整（天賦二擇一要真的有得選）：看準了一下最多用掉記錄 20（多的留著回血）；順便檢查用打一針清到壞狀態時，
+  // 全隊多 4 護盾；抽一管的 +10 也加在打一針的補血和下猛藥上
+  const SHARP_MAX = 20, CHECK_SHIELD = 4;
   // 天賦盤：p1 = 一↔四，p2 = 二↔六，p3 = 三↔五（數字小的是 a）
   const PAIRS = { p1: { a: 'm1', b: 'm4' }, p2: { a: 'm2', b: 'm6' }, p3: { a: 'm3', b: 'm5' } };
   const CLEANSE = ['bleed', 'burn', 'weak', 'slow'];
@@ -55,11 +58,18 @@
     M.area = sharp ? 'pierce' : 'single';
     M.pierce = sharp;
     const add = k.tal.m4 && k.stack ? DRAW_STEP * k.stack : 0;
-    M.desc = sharp ? '打一隻和牠後面那隻：8 + 記錄 ' + k.rec + (add ? ' + ' + add : '') + '，護盾擋不住；記錄用掉。'
+    M.desc = sharp ? '打一隻和牠後面那隻：8 + 記錄 ' + Math.min(k.rec, SHARP_MAX) + (add ? ' + ' + add : '') + '，護盾擋不住；記錄用掉這麼多。'
       : '打一隻 ' + (8 + add) + '。' + (add ? '（抽一管 +' + add + '）' : '');
+    const S1 = me.P.s1;
+    if (S1 && S1.name === '打一針就好') S1.desc = '補一位隊友 ' + (SHOT_HEAL + add) + '，但他下次挨打會多痛四成。放開時停在誰的狀態欄就補誰，停在別處就補血條最短的。'
+      + (k.tal.m3 ? '清到壞狀態時，全隊多 ' + CHECK_SHIELD + ' 護盾。' : '');
     const U = me.P.ult;
-    if (k.tal.m6) U.desc = '在上方跑條往左拖，引爆記錄：敵人全體各 ' + Math.min(BOOM_MAX, BOOM_BASE + Math.floor(k.rec / 2)) + '，護盾擋不住，記錄歸零。';
+    if (k.tal.m6) U.desc = '在上方跑條往左拖，引爆記錄：敵人全體各 ' + boomOf(me) + '，護盾擋不住，記錄歸零。';
     else if (k.tal.m2) U.desc = '在上方跑條往左拖，敵人全體往後退 40%，還會弱化、露出破綻。一般敵人蓄力時放，可以打斷。';
+  }
+  function boomOf(me) {                             // 下猛藥: 10 + half the record (at most 32), plus 抽一管
+    const k = me.ks;
+    return Math.min(BOOM_MAX, BOOM_BASE + Math.floor((k.rec || 0) / 2)) + (k.tal && k.tal.m4 ? (k.stack || 0) * DRAW_STEP : 0);
   }
   function addRec(me, n, B) {
     const k = me.ks;
@@ -120,50 +130,8 @@
   // for tests and tools: what the bar would show now
   const preview = me => ({ rec: me.ks.rec, incoming: incoming(me) });
 
-  // ---- the bar above the status panel (same line as 「護盾 N」) ----------------------------------------------
-  // The engine draws the words; the bar under them (ticks at 15 and 30, blinking from 30, the pale preview) is drawn here,
-  // at the place the engine puts this item.
-  function topX(me) {
-    let x = PANEL.x + 4;
-    if (G.shield > 0) {
-      ctx.font = '900 24px ' + FONT;
-      x += 26 + ctx.measureText('護盾 ' + G.shield).width + 10;
-      if (G.shieldFrom && G.shieldFrom.P) x += 34;
-    }
-    for (const q of G.party) {
-      if (q === me) break;
-      if (q.dead || !q.P.ui || !q.P.ui.topBar) continue;
-      const t = q.P.ui.topBar(q);
-      if (!t) continue;
-      ctx.font = '700 22px ' + FONT;
-      x += ctx.measureText(t.text).width + 22;
-    }
-    return x;
-  }
-  function drawRecBar(me, label, now) {
-    const k = me.ks, x = topX(me) + 4, y = PANEL.y - 20 + 11, h = 6;
-    ctx.font = '700 22px ' + FONT;
-    const w = Math.max(132, ctx.measureText(label).width), v = k.rec / REC_MAX;
-    const pl = 0.5 + 0.5 * Math.sin(now / 380), hot = k.rec >= REC_HOT, inc = incoming(me);
-    ctx.save();
-    rr(x, y, w, h, h / 2); ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fill();
-    if (inc > 0) {                                  // the hit being wound up: how far it would fill
-      const v1 = lerp01((k.rec + inc) / REC_MAX), fills = k.rec + inc >= REC_MAX;
-      rr(x, y, Math.max(h, w * v1), h, h / 2); ctx.fillStyle = hexA(PALE, fills ? 0.4 + 0.35 * pl : 0.45); ctx.fill();
-      if (fills) { ctx.lineWidth = 2; ctx.strokeStyle = hexA('#ffffff', 0.35 + 0.4 * pl); rr(x - 2, y - 2, w + 4, h + 4, h); ctx.stroke(); }
-    }
-    if (k.rec > 0) {
-      rr(x, y, Math.max(h, w * v), h, h / 2);
-      ctx.fillStyle = hot ? mix(MINT, '#ffffff', 0.15 + 0.45 * pl) : MINT; ctx.fill();
-    }
-    const age = (now - (k.bump || 0)) / 380;          // it just changed: a short flash
-    if (age < 1) { rr(x - 3, y - 3, w + 6, h + 6, h); ctx.fillStyle = hexA(MINT, 0.35 * (1 - age)); ctx.fill(); }
-    ctx.fillStyle = 'rgba(243,234,216,0.85)';
-    for (const t of REC_TICKS) ctx.fillRect(Math.round(x + w * t / REC_MAX) - 1, y - 3, 2, h + 6);
-    if (inc > 0) outlined(k.rec + inc >= REC_MAX ? '+' + inc + ' 滿' : '+' + inc, x + w + 8, y + 3, 20, k.rec + inc >= REC_MAX ? '#ffffff' : PALE, 'left');
-    ctx.restore();
-  }
-
+  // ---- the bar above the status panel (same line as 「護盾 N」): the engine's topBar draws it all -----------------------
+  // ticks at 15 and 30, blinking from 30, the pale part a coming hit would add (lifted over the dimming while it comes)
   function recLabel(m, now) {
     const k = m.ks;
     let text = '記錄 ' + (k.rec | 0) + '/' + REC_MAX;
@@ -171,59 +139,24 @@
     const pl = 0.5 + 0.5 * Math.sin(now / 380);
     return { text, color: k.rec >= REC_HOT ? mix(MINT, '#ffffff', 0.5 * pl) : MINT };
   }
-  // While a hit is coming the whole scene is dimmed (the circles must read). If that hit would add to the record,
-  // the line is drawn once more above the dimming (FX screen layer), so the player sees "this one fills it".
-  // While he pulls for 打一針就好 / 借你一點勁: on the status bar it will go to, the hp it would gain or lose (a pale piece
-  // of the bar) and the words beside the engine's 「給 X」 — drawn in the screen layer, over the rows.
-  function aimShown(me) {
-    if (G.state !== 'aim' || typeof ptr === 'undefined' || !ptr || ptr.mode !== 'aim' || member() !== me || G.ultArmed) return null;
-    const d = Math.min(Math.hypot(ptr.x - ptr.sx, ptr.y - ptr.sy), PULL_MAX), mv = moveFor(d);
-    if (!mv || (mv !== me.P.s1 && mv !== me.P.s2) || btCan(mv, me) !== true) return null;
-    const row = btRowAt(ptr), q = btAllyFor(mv, me, row >= 0 ? row : null);
-    return q && !q.dead ? { mv, q, row } : null;
+  function recBar(m, now) {
+    const k = m.ks, t = recLabel(m, now), inc = incoming(m), fills = inc > 0 && k.rec + inc >= REC_MAX;
+    return { text: t.text, color: t.color, barColor: MINT, v: k.rec / REC_MAX, w: 132, ticks: REC_TICKS.map(q => q / REC_MAX),
+      preview: inc > 0 ? inc / REC_MAX : 0, previewColor: PALE, previewText: inc > 0 ? '+' + inc + (fills ? ' 滿' : '') : null,
+      full: fills, blink: k.rec >= REC_HOT, bump: k.bump || 0 };
   }
-  function drawAimPreview(me, g) {
-    const s = aimShown(me);
-    if (!s) return;
-    const { mv, q, row } = s, i = G.party.indexOf(q), R = panelRow(i), cy = R.y + R.h / 2;
-    const bx = R.x + 76, bw = R.w - 132, by = cy - 4, pl = 0.5 + 0.5 * Math.sin(performance.now() / 160), shot = mv === me.P.s1;
-    const gain = shot ? (refuses(q) ? 0 : Math.min(SHOT_HEAL, q.maxHp - q.hp)) : -Math.max(0, Math.min(LEND_COST, q.hp - 1));
-    const a = q.hp / q.maxHp, b = (q.hp + gain) / q.maxHp;
-    g.globalAlpha = 0.45 + 0.4 * pl;
-    rr(bx + bw * Math.min(a, b), by, Math.max(4, bw * Math.abs(b - a)), 12, 4); g.fillStyle = shot ? '#c8f5b8' : '#ff9b8b'; g.fill();
-    g.globalAlpha = 1;
-    g.font = '900 26px ' + FONT;
-    let x = R.x + R.w + 14 + g.measureText(row >= 0 ? '給' + q.name : '放到隊友的狀態欄上').width + 12;
-    const put = (str, col) => { outlined(str, x, cy, 24, col, 'left'); g.font = '900 24px ' + FONT; x += g.measureText(str).width + 10; };
-    if (shot) { put('+' + gain, '#c8f5b8'); put('挨打 +' + SHOT_EXPOSE + '%', '#ff9b8b'); }
-    else {
-      const lost = -gain;
-      put('-' + lost, '#ff9b8b');
-      put(lost > 0 ? '+' + Math.round(LEND_PCT * lost / LEND_COST) + '%' : '扎不下去', GOLD);
+  // While he pulls for 打一針就好 / 借你一點勁 (the engine's ui.allyAim): the hp it would give or take on that status bar
+  // (a pale piece of it) and the words after the engine's 「給 X」.
+  function allyNote(me, mv, q) {
+    if ((mv !== me.P.s1 && mv !== me.P.s2) || !q || q.dead) return null;
+    if (mv === me.P.s1) {
+      const add = me.ks.tal && me.ks.tal.m4 ? (me.ks.stack || 0) * DRAW_STEP : 0;
+      const gain = refuses(q) ? 0 : Math.min(SHOT_HEAL + add, q.maxHp - q.hp);
+      return { hp: gain, notes: [{ text: '+' + gain, color: '#c8f5b8' }, { text: '挨打多痛 ' + SHOT_EXPOSE + '%', color: '#ff9b8b' }] };
     }
-  }
-  function aimOverlay(me) {
-    const k = me.ks, F = fx(), now = performance.now();
-    if (!F || now - (k.aimBeat || 0) < 250 || !aimShown(me)) return;
-    k.aimBeat = now;
-    const d = F.draw(g => {
-      if (!G.battle || me.dead || G.state !== 'aim' || member() !== me) { if (d) d.t = d.dur + 1; return; }
-      k.aimBeat = performance.now();
-      try { drawAimPreview(me, g); } catch (err) { /* a drawing never stops the fight */ }
-    }, 60, { layer: 'screen' });
-  }
-
-  function liftRecLine(me) {
-    const F = fx(), D0 = G.def;
-    if (!F || !D0) return;
-    const d = F.draw(g => {
-      if (G.def !== D0 || D0.phase === 'result' || me.dead || !G.battle) { if (d) d.t = d.dur + 1; return; }
-      if (incoming(me) <= 0) return;
-      const now = performance.now(), t = recLabel(me, now), x = topX(me);
-      g.globalAlpha = 1;
-      text(t.text, x + 4, PANEL.y - 20 - 2, 22, t.color, 'left');
-      drawRecBar(me, t.text, now);
-    }, 12, { layer: 'screen' });
+    const lost = Math.max(0, Math.min(LEND_COST, q.hp - 1));
+    return { hp: -lost, notes: [{ text: '-' + lost, color: '#ff9b8b' },
+      { text: lost > 0 ? '+' + Math.round(LEND_PCT * lost / LEND_COST) + '%' : '扎不下去', color: GOLD }] };
   }
 
   // ---- 排後面: drag left along the action bar (80 px). Each enemy's block shows where it would end up --------------
@@ -271,7 +204,7 @@
     }
     g.globalAlpha = 1;
     let say = k >= 1 ? '放開：全體往後排' : '往左拖：敵人的跑條往後退';
-    if (boom) say = k >= 1 ? '放開：引爆記錄　全體 ' + Math.min(BOOM_MAX, BOOM_BASE + Math.floor((me.ks.rec || 0) / 2)) : '往左拖：引爆記錄';
+    if (boom) say = k >= 1 ? '放開：引爆記錄　全體 ' + boomOf(me) : '往左拖：引爆記錄';
     const at = L.aimFrom || { x: MID_X, y: y + 160 };   // where the move name shows while aiming: clear of the bar and the row
     outlined(say, clamp(at.x, 220, W - 220), at.y - 10, 30, col);
     g.restore();
@@ -378,30 +311,83 @@
       F.defAct('qingQueue', QUEUE);
     } catch (err) { console.error('[晴哥] 特效登記出錯', err); }
   }
-  // On a teammate's status bar (screen space): the dart flies there, the bar lights up; the needle stabs for 借你一點勁.
+  // On a teammate's status bar (screen space).
+  //   打一針就好: the syringe is lobbed from his hand in an arc and lands on that bar; a mint sweep runs across it and a
+  //   white cross sticker slaps on its corner (12/22: the old thin line read as nothing happened).
+  //   借你一點勁: a thick gold ribbon to the bar, the avatar bounces (a gold ring kicks out) and the needle goes in.
   function shotFx(q, kind) {
     const F = fx(), i = G.party.indexOf(q);
     if (!F || i < 0) return;
-    const R = panelRow(i), cx = R.x + 38, cy = R.y + R.h / 2, col = kind === 'heal' ? MINT : GOLD;
+    const R = panelRow(i), cx = R.x + 38, cy = R.y + R.h / 2, heal = kind === 'heal', col = heal ? MINT : GOLD;
     const p = handPt(), fx0 = W / 2, fy0 = (ARENA.t + ARENA.b) / 2, z = 1.14;   // where the hand shows under the attack camera
     const sx = fx0 + (p.x - fx0) * z, sy = fy0 + (p.y - fy0) * z;
+    const FLY = heal ? 0.32 : 0.16, LIFE = heal ? 1.05 : 0.85, TAU2 = Math.PI * 2;
+    const mx = (sx + cx) / 2, top = Math.min(sy, cy) - 150;                     // the arc: up over the field, down on the bar
+    const arc = u => { const a = (1 - u) * (1 - u), b = 2 * (1 - u) * u, c = u * u; return { x: a * sx + b * mx + c * cx, y: a * sy + b * top + c * cy }; };
     F.draw((g, u, t) => {
-      const fly = F.ease.clamp(t / 0.14);
-      if (fly < 1) { g.globalCompositeOperation = 'lighter'; F.blade(g, sx, sy, sx + (cx - sx) * fly, sy + (cy - sy) * fly, 8, col, 1, 1, 0.55); g.globalCompositeOperation = 'source-over'; return; }
-      const k = (t - 0.14) / 0.56;
+      if (t < FLY) {
+        const s = F.ease.clamp(t / FLY);
+        if (heal) {
+          g.globalCompositeOperation = 'lighter';
+          for (let j = 1; j <= 7; j++) {                // a short mint trail behind it
+            const P = arc(Math.max(0, s - j * 0.045));
+            g.globalAlpha = 0.55 * (1 - j / 8); g.fillStyle = col;
+            g.beginPath(); g.arc(P.x, P.y, Math.max(1.5, 8 - j), 0, TAU2); g.fill();
+          }
+          g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
+          const P = arc(s), N = arc(Math.min(1, s + 0.03));
+          syringe(g, P.x, P.y, Math.atan2(N.y - P.y, N.x - P.x), col, 1);
+        } else {
+          g.globalCompositeOperation = 'lighter';
+          F.blade(g, sx, sy, sx + (cx - sx) * s, sy + (cy - sy) * s, 22, col, 1, 1, 0.7);
+          F.blade(g, sx, sy, sx + (cx - sx) * s, sy + (cy - sy) * s, 8, '#fff6d8', 0.9, 1, 0.7);
+          g.globalCompositeOperation = 'source-over';
+        }
+        return;
+      }
+      const k = (t - FLY) / (LIFE - FLY);
       if (k >= 1) return;
-      g.globalAlpha = 0.5 * (1 - k); g.fillStyle = col; F.rrect(g, R.x, R.y, R.w, R.h, 14); g.fill();
+      const fade = k < 0.7 ? 1 : 1 - (k - 0.7) / 0.3;
+      g.globalAlpha = 0.4 * (1 - k); g.fillStyle = col; F.rrect(g, R.x, R.y, R.w, R.h, 14); g.fill();
       g.globalAlpha = 1 - k; g.lineWidth = 5 * (1 - k) + 1; g.strokeStyle = col;
       F.rrect(g, R.x - 4 - 10 * k, R.y - 4 - 10 * k, R.w + 8 + 20 * k, R.h + 8 + 20 * k, 16); g.stroke();
-      if (kind === 'lend') {                        // the needle goes in at the avatar
-        const s = Math.min(1, k * 3), ax = cx + 34 - 20 * s, ay = cy - 34 + 20 * s;
-        g.globalAlpha = 1 - k; syringe(g, ax, ay, Math.PI * 0.75, GOLD, 1 - k);
-      } else {                                      // little crosses rise off the bar
-        g.fillStyle = '#ffffff';
-        for (let j = 0; j < 4; j++) { const xx = R.x + 60 + j * 38, yy = cy + 8 - 46 * k - (j % 2) * 10; g.globalAlpha = (1 - k) * 0.9; g.fillRect(xx - 6, yy - 2, 12, 4); g.fillRect(xx - 2, yy - 6, 4, 12); }
+      if (heal) {
+        const sw = F.ease.out(F.ease.clamp(k / 0.42));   // the sweep, left to right, inside the bar
+        if (sw < 1) {
+          g.save(); F.rrect(g, R.x, R.y, R.w, R.h, 14); g.clip();
+          const bx = R.x - 60 + (R.w + 120) * sw, gr = g.createLinearGradient(bx - 90, 0, bx + 16, 0);
+          gr.addColorStop(0, F.rgba(col, 0)); gr.addColorStop(0.7, F.rgba(col, 0.7)); gr.addColorStop(1, 'rgba(255,255,255,0.95)');
+          g.globalAlpha = 1; g.fillStyle = gr; g.fillRect(bx - 90, R.y, 106, R.h);
+          g.restore();
+        }
+        const sp = F.ease.clamp((k - 0.05) / 0.16);      // the cross sticker slaps on the top right corner
+        if (sp > 0) {
+          const sc = sp < 1 ? 1.5 - 0.5 * F.ease.back(sp) : 1, x = R.x + R.w - 6, y = R.y + 6, h = 17 * sc;
+          g.save(); g.translate(x, y); g.rotate(-0.2); g.globalAlpha = fade;
+          g.fillStyle = 'rgba(0,0,0,0.35)'; F.rrect(g, -h + 2, -h + 3, h * 2, h * 2, 7 * sc); g.fill();
+          g.fillStyle = '#f7f3e8'; F.rrect(g, -h, -h, h * 2, h * 2, 7 * sc); g.fill();
+          g.lineWidth = 2.5; g.strokeStyle = col; g.stroke();
+          g.fillStyle = col; const a = 11 * sc, b = 3.6 * sc;
+          g.fillRect(-a, -b, a * 2, b * 2); g.fillRect(-b, -a, b * 2, a * 2);
+          g.restore();
+        }
+      } else {
+        const b = F.ease.clamp(k / 0.32), bump = Math.sin(Math.PI * b);   // the avatar bounces: a gold ring kicks out
+        g.globalAlpha = (1 - b) * 0.35; g.fillStyle = GOLD;
+        g.beginPath(); g.arc(cx, cy, 30 * (1 + 0.22 * bump), 0, TAU2); g.fill();
+        g.globalAlpha = fade * (1 - 0.6 * b); g.lineWidth = 4 + 3 * bump; g.strokeStyle = GOLD;
+        g.beginPath(); g.arc(cx, cy, 30 + 16 * b, 0, TAU2); g.stroke();
+        g.lineWidth = 3; g.strokeStyle = '#fff6d8';
+        for (let j = 0; j < 6; j++) {                    // short rays off it
+          const an = -Math.PI / 2 + j * Math.PI / 3, r0 = 36 + 12 * b, r1 = r0 + 12 * (1 - b);
+          g.globalAlpha = (1 - b) * 0.9;
+          g.beginPath(); g.moveTo(cx + Math.cos(an) * r0, cy + Math.sin(an) * r0); g.lineTo(cx + Math.cos(an) * r1, cy + Math.sin(an) * r1); g.stroke();
+        }
+        const s = Math.min(1, k * 3), ax = cx + 34 - 20 * s, ay = cy - 34 + 20 * s;   // the needle goes in at the avatar
+        g.globalAlpha = fade; syringe(g, ax, ay, Math.PI * 0.75, GOLD, fade);
       }
       g.globalAlpha = 1;
-    }, 0.72, { layer: 'screen' });
+    }, LIFE, { layer: 'screen' });
   }
   // The record went off: a band of light runs down the three status bars.
   function fullFx(me, col) {
@@ -423,28 +409,28 @@
   // ---- the kit -------------------------------------------------------------------------------------------------
   DD.kits.qing = {
     id: ID, name: '晴哥', glyph: '晴', color: '#66C7B4', ears: 'floppy', spd: 5.2, hp: 50,
-    passive: { name: '看在眼裡', desc: '我方掉的血他都記著，記滿 45，全隊各回 8、血條最短的回 16。' },
+    passive: { name: '看在眼裡', desc: '我方掉的血他都記著（招式自己扣的只記一半），記滿 45，全隊各回 8、血條最短的回 16。' },
     basic: { name: '槍托', color: PALE, area: 'single', anim: 'qingButt', dmg: 8, en: 25, desc: '打一隻 8。',
       can(m) { sync(m); return true; },            // just before the move is set up: 看準了 decides the area here
       start(A, B) {
         const me = A.member, k = me.ks;
         A.qAdd = k.tal.m4 ? k.stack * DRAW_STEP : 0;
-        if (k.tal.m5 && k.rec >= SHARP_MIN) {        // 看準了: the whole record goes into this blow
-          A.qBoost = k.rec; A.qPierce = true; k.rec = 0; k.bump = performance.now();
+        if (k.tal.m5 && k.rec >= SHARP_MIN) {        // 看準了: up to 20 of the record goes into this blow, the rest stays
+          A.qBoost = Math.min(k.rec, SHARP_MAX); A.qPierce = true; k.rec -= A.qBoost; k.bump = performance.now();
           B.popOn(me, '看準了　+' + A.qBoost, MINT, 26);
         }
       },
       dmgFn(A) { return 8 + (A.qBoost || 0) + (A.qAdd || 0); },
       end(A) { A.qPierce = false; sync(A.member); } },
     s1: { name: '打一針就好', color: MINT, target: 'ally', anim: 'qingShot', en: 30,
-      desc: '補一位隊友 20；那位下次挨打 +40%。放開時停在誰的狀態欄就補誰，停在別處就補血條最短的。',
+      desc: '補一位隊友 20，但他下次挨打會多痛四成。放開時停在誰的狀態欄就補誰，停在別處就補血條最短的。',
       can(m, B) { return B.living().some(wantsHeal) || '沒人要補'; },
       allyOk(q) { return wantsHeal(q); },
       pickAlly(o, B) { return lowest(B.living().filter(wantsHeal)); },
       ally(A, q, B) {
-        const me = A.member, T = me.ks.tal;
-        B.heal(q, SHOT_HEAL, { from: me, tag: '打一針就好' });
-        if (T.m3) cleanse(me, q, B);               // 順便檢查: cleared first, so his own 破綻 below stays
+        const me = A.member, T = me.ks.tal, add = T.m4 ? (me.ks.stack || 0) * DRAW_STEP : 0;   // 抽一管 adds to the heal too
+        if (B.heal(q, SHOT_HEAL + add, { from: me, tag: '打一針就好' }) > 0 && B.teach) B.teach('heal');   // 補過的人下一下比較痛
+        if (T.m3 && cleanse(me, q, B) > 0) B.addShield(CHECK_SHIELD, me);   // 順便檢查: cleared first, so his own 破綻 below stays
         B.addStatus(q, 'expose', { v: SHOT_EXPOSE, src: me, qingOwn: true });
         if (T.m3) me.ks.ward[q.id] = true;
         shotFx(q, 'heal');
@@ -459,7 +445,7 @@
         return queued || list.slice().sort((a, b) => b.av - a.av)[0] || null;
       },
       ally(A, q, B) {
-        const lost = B.cost(q, LEND_COST);
+        const lost = B.cost(q, LEND_COST, { tag: '自己扣' });
         if (lost > 0) B.addNext(q, Math.round(LEND_PCT * lost / LEND_COST), '借勁');   // under 9 hp: down to 1, the bonus in proportion
         else B.popOn(q, '扎不下去', CREAM, 24);
         shotFx(q, 'lend');
@@ -469,34 +455,42 @@
       start(A, B) {
         const me = A.member, k = me.ks;
         if (k.tal.m6) {                              // 下猛藥: the record goes off instead
-          A.qBoom = Math.min(BOOM_MAX, BOOM_BASE + Math.floor(k.rec / 2)); k.rec = 0; k.bump = performance.now();
+          A.qBoom = boomOf(me); k.rec = 0; k.bump = performance.now();
           sync(me);
         }
       },
       dmgFn(A) { return A.qBoom || 0; } },
-    entry: { name: '先體檢', kind: 'custom', desc: '每波開打，記錄至少有 15（全連 22）。',
+    entry: { name: '先體檢', kind: 'custom', desc: '開打時，記錄先墊到 15（全連 22）。',
       run(c) { c.self.ks.checkup = Math.floor(CHECKUP * c.mult); floorRec(c.self); } },
-    init(m) {
+    init(m, B) {
       Object.assign(m.ks, { rec: 0, act: 0, fired: -1, stack: 0, checkup: 0, hp: {}, ward: {}, bump: 0, tal: readTalents() });
+      // 序章三（出門）只教短拉：長拉也算打一針就好，大招鎖住（docs/story/序章新版_醒來到出發.md「這場先鎖住」）
+      const g = B && B.G, N = g && g.run && g.run.node;
+      m.ks.lite = !!(N && N.id === 'p-3') && !m.anchored;
+      if (m.ks.lite) m.P = Object.assign({}, m.P, { s2: m.P.s1 });
       if (m.P && m.P.basic) sync(m);
       fxOnce();
     },
     on: {
       battleStart(c) { snap(c.self); fxOnce(); },
-      waveStart(c) { const k = c.self.ks; k.act++; k.stack = 0; floorRec(c.self); snap(c.self); },   // 抽一管 lasts to the end of the wave
+      energy(c) { if (c.member === c.self && c.self.ks.lite) c.amount = 0; },
+      // 抽一管 lasts to the end of the wave. 先體檢 only fills the record for the first wave (12/22 試玩調整: filled every
+      // wave, the first ~20 hp lost each wave came back as more than it cost — defending did not matter)
+      waveStart(c) { const k = c.self.ks; k.act++; k.stack = 0; if (!c.i) floorRec(c.self); snap(c.self); },
       turn(c) { c.self.ks.act++; snap(c.self); sync(c.self); },
       turnEnd(c) { c.self.ks.act++; },
+      ultReady(c, B) { if (c.member === c.self && B.teach) B.teach('pushbar'); },   // 排後面: how to drag it, the first time it is up
       moveStart(c) { c.self.ks.act++; snap(c.self); },
       moveEnd(c) { c.self.ks.act++; sync(c.self); },
       ultStart(c) { c.self.ks.act++; snap(c.self); },
       ultEnd(c) { c.self.ks.act++; },
       enemyAct(c) { c.self.ks.act++; snap(c.self); },
       enemyActEnd(c) { c.self.ks.act++; },
-      window(c) { liftRecLine(c.self); },
       hurt(c, B) {                                  // 齊叔's 搬血 is not counted (when the engine tags it)
         if (c.target) c.self.ks.hp[c.target.id] = c.target.hp;
         if (c.transfer || c.tag === '搬血') return;
-        addRec(c.self, c.amount, B);
+        // 自己扣的血（還給你、不管了、借勁這類招式的代價）只記一半：12/22 試玩調整，全記的話扣血招等於半價
+        addRec(c.self, c.tag === '自己扣' ? Math.floor(c.amount / 2) : c.amount, B);
       },
       heal(c) { if (c.target) c.self.ks.hp[c.target.id] = c.target.hp; },
       ko(c, B) {                                    // a teammate went down: what they still had counts (the overkill does not)
@@ -508,7 +502,9 @@
         const me = c.self, A = c.A, e = c.enemy;
         if (!A || A.kind !== 'ult' || c.member !== me || A.U !== me.P.ult || me.ks.tal.m6) return;
         if (!e || e.dead || e.T.object) return;
-        B.push(e, QUEUE_PUSH, { src: me });
+        const n = B.push(e, QUEUE_PUSH, { src: me, quiet: true });   // our own words: kept inside the screen (最右邊那隻的「後退」以前被切掉)
+        const Wd = typeof W !== 'undefined' ? W : 720;
+        B.pop(n > 0 ? '後退' : '推不動', Math.max(60, Math.min(Wd - 60, e.x + e.r * 0.6)), e.y - e.r * 0.2, n > 0 ? '#d8f0fa' : '#c9c1ad', 26);
         B.interrupt(e);
         if (me.ks.tal.m2) { B.addStatus(e, 'weak', { src: me }); B.addStatus(e, 'expose', { v: CALM_EXPOSE, src: me }); }   // 鎮定劑
       },
@@ -520,12 +516,9 @@
       },
     },
     ui: {
-      topBar(m) {
-        const now = performance.now(), t = recLabel(m, now);
-        aimOverlay(m);
-        try { drawRecBar(m, t.text, now); } catch (err) { /* a drawing never stops the fight */ }
-        return t;
-      },
+      topBar(m) { return recBar(m, performance.now()); },
+      energyLock(m) { return !!m.ks.lite; },
+      allyAim(m, mv, q) { return allyNote(m, mv, q); },
       preview(m) { return preview(m); },
       ring(m) { return m.ks.tal && m.ks.tal.m4 && m.ks.stack ? { n: m.ks.stack, max: DRAW_MAX, color: GOLD } : null; },
       tag(m) { return m.ks.tal && m.ks.tal.m5 && m.ks.rec >= SHARP_MIN ? { text: '看準了', color: MINT } : null; },
